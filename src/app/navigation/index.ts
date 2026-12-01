@@ -9,6 +9,7 @@ import { master } from "./segments/master";
 // import { stockReport } from "./segments/stockReport";
 // import { userMaster } from "./segments/userMaster";
 // import { followups } from "./segments/followups";
+import { seller } from "./segments/seller";
 
 export const navigation = [
   dashboards,
@@ -22,5 +23,6 @@ export const navigation = [
   // purchaseMaster,
   // stockReport,
   // userMaster,
+  seller,
   logout,
 ];

@@ -27,6 +27,7 @@ import {
   UserGroupIcon,
   CircleStackIcon,
   HashtagIcon,
+  BuildingStorefrontIcon,
 } from "@heroicons/react/24/outline";
 import { ElementType } from "react";
 
@@ -107,4 +108,10 @@ export const navigationIcons: Record<string, ElementType> = {
   "settings.general": HiUserIcon,
   "settings.appearance": TbPalette,
   "settings.prefix": HashtagIcon,
+
+  
+    // Seller
+  seller: BuildingStorefrontIcon,
+  "seller.list": ClipboardDocumentListIcon,
+  "seller.create": UserPlusIcon,
 };

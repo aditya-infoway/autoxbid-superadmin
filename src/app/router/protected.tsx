@@ -39,40 +39,40 @@ const protectedRoutes: RouteObject = {
           ],
         },
 
-      {
-  path: "master",
-  children: [
-    {
-      index: true,
-      element: <Navigate to="/master/brand" replace />,
-    },
-    {
-      path: "brand",
-      lazy: async () => ({
-        Component: (await import("@/app/pages/master/brand")).default,
-      }),
-    },
-    {
-      path: "model",
-      lazy: async () => ({
-        Component: (await import("@/app/pages/master/model")).default,
-      }),
-    },
-     {
-      path: "year",
-      lazy: async () => ({
-        Component: (await import("@/app/pages/master/year")).default,
-      }),
-    },
-    {
-      path: "variant",
-      lazy: async () => ({
-        Component: (await import("@/app/pages/master/variant")).default,
-      }),
-    },
-  ],
-},
-      
+        {
+          path: "master",
+          children: [
+            {
+              index: true,
+              element: <Navigate to="/master/brand" replace />,
+            },
+            {
+              path: "brand",
+              lazy: async () => ({
+                Component: (await import("@/app/pages/master/brand")).default,
+              }),
+            },
+            {
+              path: "model",
+              lazy: async () => ({
+                Component: (await import("@/app/pages/master/model")).default,
+              }),
+            },
+            {
+              path: "year",
+              lazy: async () => ({
+                Component: (await import("@/app/pages/master/year")).default,
+              }),
+            },
+            {
+              path: "variant",
+              lazy: async () => ({
+                Component: (await import("@/app/pages/master/variant")).default,
+              }),
+            },
+          ],
+        },
+
 
         {
           path: "master/quotation-master",
@@ -633,6 +633,44 @@ const protectedRoutes: RouteObject = {
                 Component: (
                   await import("@/app/pages/stock-report/StockReportDetailPage")
                 ).default,
+              }),
+            },
+          ],
+        },
+
+        // ============================================================
+        // SELLER
+        // ============================================================
+        {
+          path: "seller",
+          children: [
+            {
+              index: true,
+              element: <Navigate to="/seller/list" replace />,
+            },
+            {
+              path: "auction",
+              lazy: async () => ({
+                Component: (await import("@/app/pages/seller/auction")).default,
+              }),
+            },
+            {
+              path: "auction/create",
+              lazy: async () => ({
+                Component: (await import("@/app/pages/seller/auction/form"))
+                  .default,
+              }),
+            },
+            {
+              path: "list",
+              lazy: async () => ({
+                Component: (await import("@/app/pages/seller")).default,
+              }),
+            },
+            {
+              path: "create",
+              lazy: async () => ({
+                Component: (await import("@/app/pages/seller/form")).default,
               }),
             },
           ],
