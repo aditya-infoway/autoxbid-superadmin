@@ -21,11 +21,16 @@ interface ModelOptionItem extends OptionItem {
   brandId: string;
 }
 
+interface BrandOptionItem extends OptionItem {
+  categoryId: string;
+}
+
 interface YearDrawerProps {
   isOpen: boolean;
   close: () => void;
   year: Year | null;
-  brands: OptionItem[]; // sirf active brands
+  categories: OptionItem[];
+  brands: BrandOptionItem[];
   models: ModelOptionItem[]; // sirf active models (brandId ke saath)
   onSave: (year: Year) => void;
 }
@@ -34,6 +39,7 @@ export function YearDrawer({
   isOpen,
   close,
   year,
+  categories,
   brands,
   models,
   onSave,
@@ -50,6 +56,7 @@ export function YearDrawer({
     formState: { errors },
   } = useForm<Year>({
     defaultValues: {
+      categoryId: "",
       brandId: "",
       modelId: "",
       year: "",
@@ -58,6 +65,7 @@ export function YearDrawer({
   });
 
   const status = watch("status");
+  const selectedCategory = watch("categoryId");
   const selectedBrand = watch("brandId");
 
   useEffect(() => {
@@ -65,6 +73,7 @@ export function YearDrawer({
       reset(
         year || {
           id: "",
+          categoryId: "",
           brandId: "",
           modelId: "",
           year: "",
@@ -73,6 +82,12 @@ export function YearDrawer({
       );
     }
   }, [isOpen, year, reset]);
+
+  // Sirf selected category ke brands
+  const brandOptions = useMemo(
+    () => brands.filter((item) => item.categoryId === selectedCategory),
+    [brands, selectedCategory],
+  );
 
   // Sirf selected brand ke models
   const modelOptions = useMemo(
@@ -115,7 +130,7 @@ export function YearDrawer({
           leave="ease-in transform-gpu transition-transform duration-200"
           leaveFrom="translate-x-0"
           leaveTo="translate-x-full"
-          className="fixed top-0 right-0 flex h-full w-full max-w-md flex-col bg-white dark:bg-dark-700"
+          className="dark:bg-dark-700 fixed top-0 right-0 flex h-full w-full max-w-md flex-col bg-white"
         >
           {/* Header */}
           <div className="bg-primary-600 dark:bg-primary-500 flex items-center justify-between px-5 py-4">
@@ -138,6 +153,35 @@ export function YearDrawer({
             className="flex grow flex-col overflow-hidden"
           >
             <div className="grow space-y-5 overflow-y-auto px-5 py-5">
+              {/* Select Category */}
+              <div>
+                <label className="mb-2 block text-sm font-medium">
+                  Select Category
+                </label>
+                <Controller
+                  control={control}
+                  name="categoryId"
+                  rules={{ required: "Category is required" }}
+                  render={({ field: { value, onChange } }) => (
+                    <Combobox
+                      data={categories}
+                      value={
+                        categories.find((item) => item.id === value) || null
+                      }
+                      onChange={(item: any) => {
+                        onChange(item.id);
+                        setValue("brandId", "");
+                        setValue("modelId", "");
+                      }}
+                      displayField="label"
+                      searchFields={["label"]}
+                      placeholder="Select category"
+                      error={errors.categoryId?.message}
+                    />
+                  )}
+                />
+              </div>
+
               {/* Select Brand */}
               <div>
                 <label className="mb-2 block text-sm font-medium">
@@ -149,15 +193,19 @@ export function YearDrawer({
                   rules={{ required: "Brand is required" }}
                   render={({ field: { value, onChange } }) => (
                     <Combobox
-                      data={brands}
-                      value={brands.find((item) => item.id === value) || null}
+                      data={brandOptions}
+                      value={
+                        brandOptions.find((item) => item.id === value) || null
+                      }
                       onChange={(item: any) => {
                         onChange(item.id);
                         setValue("modelId", ""); // brand badle to model reset
                       }}
                       displayField="label"
                       searchFields={["label"]}
-                      placeholder="Select brand"
+                      placeholder={
+                        selectedCategory ? "Select brand" : "Select category first"
+                      }
                       error={errors.brandId?.message}
                     />
                   )}

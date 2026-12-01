@@ -20,6 +20,10 @@ interface OptionItem {
   label: string;
 }
 
+interface BrandOptionItem extends OptionItem {
+  categoryId: string;
+}
+
 interface ModelOptionItem extends OptionItem {
   brandId: string;
 }
@@ -32,7 +36,8 @@ interface VariantDrawerProps {
   isOpen: boolean;
   close: () => void;
   variant: Variant | null;
-  brands: OptionItem[]; // sirf active brands
+  categories: OptionItem[];
+  brands: BrandOptionItem[]; // sirf active brands
   models: ModelOptionItem[]; // sirf active models
   years: YearOptionItem[]; // sirf active years
   onSave: (variant: Variant) => void;
@@ -42,6 +47,7 @@ export function VariantDrawer({
   isOpen,
   close,
   variant,
+  categories,
   brands,
   models,
   years,
@@ -62,6 +68,7 @@ export function VariantDrawer({
     formState: { errors },
   } = useForm<Variant>({
     defaultValues: {
+      categoryId: "",
       brandId: "",
       modelId: "",
       yearId: "",
@@ -72,6 +79,7 @@ export function VariantDrawer({
   });
 
   const status = watch("status");
+  const selectedCategory = watch("categoryId");
   const selectedBrand = watch("brandId");
   const selectedModel = watch("modelId");
 
@@ -80,6 +88,7 @@ export function VariantDrawer({
       reset(
         variant || {
           id: "",
+          categoryId: "",
           brandId: "",
           modelId: "",
           yearId: "",
@@ -93,6 +102,12 @@ export function VariantDrawer({
       setLogoFile(null);
     }
   }, [isOpen, variant, reset]);
+
+  // Selected category ke brands
+  const brandOptions = useMemo(
+    () => brands.filter((item) => item.categoryId === selectedCategory),
+    [brands, selectedCategory],
+  );
 
   // Selected brand ke models
   const modelOptions = useMemo(
@@ -151,7 +166,7 @@ export function VariantDrawer({
           leave="ease-in transform-gpu transition-transform duration-200"
           leaveFrom="translate-x-0"
           leaveTo="translate-x-full"
-          className="fixed top-0 right-0 flex h-full w-full max-w-md flex-col bg-white dark:bg-dark-700"
+          className="dark:bg-dark-700 fixed top-0 right-0 flex h-full w-full max-w-md flex-col bg-white"
         >
           {/* Header */}
           <div className="bg-primary-600 dark:bg-primary-500 flex items-center justify-between px-5 py-4">
@@ -227,6 +242,36 @@ export function VariantDrawer({
                 <p className="text-xs text-gray-500">PNG, JPG or WEBP</p>
               </div>
 
+              {/* Select Category */}
+              <div>
+                <label className="mb-2 block text-sm font-medium">
+                  Select Category
+                </label>
+                <Controller
+                  control={control}
+                  name="categoryId"
+                  rules={{ required: "Category is required" }}
+                  render={({ field: { value, onChange } }) => (
+                    <Combobox
+                      data={categories}
+                      value={
+                        categories.find((item) => item.id === value) || null
+                      }
+                      onChange={(item: any) => {
+                        onChange(item.id);
+                        setValue("brandId", "");
+                        setValue("modelId", "");
+                        setValue("yearId", "");
+                      }}
+                      displayField="label"
+                      searchFields={["label"]}
+                      placeholder="Select category"
+                      error={errors.categoryId?.message}
+                    />
+                  )}
+                />
+              </div>
+
               {/* Select Brand */}
               <div>
                 <label className="mb-2 block text-sm font-medium">
@@ -238,8 +283,10 @@ export function VariantDrawer({
                   rules={{ required: "Brand is required" }}
                   render={({ field: { value, onChange } }) => (
                     <Combobox
-                      data={brands}
-                      value={brands.find((item) => item.id === value) || null}
+                      data={brandOptions}
+                      value={
+                        brandOptions.find((item) => item.id === value) || null
+                      }
                       onChange={(item: any) => {
                         onChange(item.id);
                         setValue("modelId", "");
@@ -247,7 +294,11 @@ export function VariantDrawer({
                       }}
                       displayField="label"
                       searchFields={["label"]}
-                      placeholder="Select brand"
+                      placeholder={
+                        selectedCategory
+                          ? "Select brand"
+                          : "Select category first"
+                      }
                       error={errors.brandId?.message}
                     />
                   )}

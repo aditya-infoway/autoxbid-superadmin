@@ -7,7 +7,8 @@ import {
 import { XMarkIcon } from "@heroicons/react/24/solid";
 import { XMarkIcon as XMarkIconSm } from "@heroicons/react/20/solid";
 import { HiPencil } from "react-icons/hi";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
+import { Listbox } from "@/components/shared/form/StyledListbox";
 import { Fragment, useEffect, useState } from "react";
 
 import { PreviewImg } from "@/components/shared/PreviewImg";
@@ -18,6 +19,7 @@ interface BrandDrawerProps {
   isOpen: boolean;
   close: () => void;
   brand: Brand | null;
+  categories: { id: string; label: string }[];
   onSave: (brand: Brand) => void;
 }
 
@@ -25,6 +27,7 @@ export function BrandDrawer({
   isOpen,
   close,
   brand,
+  categories,
   onSave,
 }: BrandDrawerProps) {
   const isEdit = Boolean(brand?.id);
@@ -37,10 +40,12 @@ export function BrandDrawer({
     handleSubmit,
     reset,
     setValue,
+    control,
     watch,
     formState: { errors },
   } = useForm<Brand>({
     defaultValues: {
+      categoryId: "",
       brandName: "",
       logo: "",
       status: "active",
@@ -48,12 +53,14 @@ export function BrandDrawer({
   });
 
   const status = watch("status");
+  const categoryId = watch("categoryId");
 
   useEffect(() => {
     if (isOpen) {
       reset(
         brand || {
           id: "",
+          categoryId: "",
           brandName: "",
           logo: "",
           status: "active",
@@ -105,7 +112,7 @@ export function BrandDrawer({
           leave="ease-in transform-gpu transition-transform duration-200"
           leaveFrom="translate-x-0"
           leaveTo="translate-x-full"
-          className="fixed top-0 right-0 flex h-full w-full max-w-md flex-col bg-white dark:bg-dark-700"
+          className="dark:bg-dark-700 fixed top-0 right-0 flex h-full w-full max-w-md flex-col bg-white"
         >
           {/* Header */}
           <div className="bg-primary-600 dark:bg-primary-500 flex items-center justify-between px-5 py-4">
@@ -181,10 +188,39 @@ export function BrandDrawer({
                 <p className="text-xs text-gray-500">PNG, JPG or WEBP</p>
               </div>
 
+              {/* Category */}
+              <Controller
+                name="categoryId"
+                control={control}
+                rules={{ required: "Please select a category" }}
+                render={({ field }) => (
+                  <div>
+                    <Listbox
+                      data={categories}
+                      value={
+                        categories.find((c) => c.id === field.value) || null
+                      }
+                      onChange={(item) => field.onChange(item.id)}
+                      label="Category"
+                      placeholder="Select Category"
+                      displayField="label"
+                    />
+                    {errors.categoryId && (
+                      <p className="mt-1 text-xs text-red-500">
+                        {errors.categoryId.message}
+                      </p>
+                    )}
+                  </div>
+                )}
+              />
+
               {/* Brand Name */}
               <Input
                 label="Brand Name"
-                placeholder="Enter Brand Name"
+                placeholder={
+                  categoryId ? "Enter Brand Name" : "Select category first"
+                }
+                disabled={!categoryId}
                 {...register("brandName", {
                   required: "Brand Name is required",
                 })}
@@ -193,9 +229,7 @@ export function BrandDrawer({
 
               {/* Status Toggle */}
               <div>
-                <label className="mb-3 block text-sm font-medium">
-                  Status
-                </label>
+                <label className="mb-3 block text-sm font-medium">Status</label>
 
                 <div className="flex items-center">
                   <button
@@ -216,9 +250,7 @@ export function BrandDrawer({
                   >
                     <span
                       className={`inline-block size-5 transform rounded-full bg-white transition-transform ${
-                        status === "active"
-                          ? "translate-x-6"
-                          : "translate-x-1"
+                        status === "active" ? "translate-x-6" : "translate-x-1"
                       }`}
                     />
                   </button>

@@ -8,7 +8,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { useEffect, useMemo, useState } from "react";
-
+import { getCompanyId } from "../shared/company";
 import { Page } from "@/components/shared/Page";
 import { Input } from "@/components/ui";
 import { Listbox } from "@/components/shared/form/StyledListbox";
@@ -35,6 +35,7 @@ interface BrandItem {
   id: string;
   label: string;
   status: string;
+  categoryId: string;
 }
 
 interface ModelItem {
@@ -44,10 +45,18 @@ interface ModelItem {
   status: string;
 }
 
+interface CategoryItem {
+  id: string;
+  label: string;
+  status: string;
+}
+
 export default function YearPage() {
+  const companyId = getCompanyId();
   const [data, setData] = useState<Year[]>([]);
   const [brands, setBrands] = useState<BrandItem[]>([]);
   const [models, setModels] = useState<ModelItem[]>([]);
+  const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [loading, setLoading] = useState(true);
 
   const [globalFilter, setGlobalFilter] = useState("");
@@ -64,10 +73,31 @@ export default function YearPage() {
 
   // Brands, models, years alag-alag fetch (ek fail ho to baaki na rukein)
   const fetchAll = async () => {
+    if (!companyId) {
+      toasterrormsg("Company ID not found. Please log in again.");
+      setLoading(false);
+      return;
+    }
     setLoading(true);
 
     try {
-      const res = await Get("master/brand/list", {}, false);
+      const res = await Get("master/category/list", { companyId }, false);
+      if (res.data?.success) {
+        setCategories(
+          (res.data.data || []).map((item: any) => ({
+            id: String(item.categoryId),
+            label: item.categoryName,
+            status: item.status,
+            categoryId: String(item.categoryId),
+          })),
+        );
+      }
+    } catch (error) {
+      setCategories([]);
+    }
+
+    try {
+      const res = await Get("master/brand/list", { companyId }, false);
       if (res.data?.success) {
         setBrands(
           (res.data.data || []).map((item: any) => ({
@@ -82,7 +112,7 @@ export default function YearPage() {
     }
 
     try {
-      const res = await Get("master/model/list", {}, false);
+      const res = await Get("master/model/list", { companyId }, false);
       if (res.data?.success) {
         setModels(
           (res.data.data || []).map((item: any) => ({
@@ -98,7 +128,7 @@ export default function YearPage() {
     }
 
     try {
-      const res = await Get("master/year/list", {}, false);
+      const res = await Get("master/year/list", { companyId }, false);
       if (res.data?.success) {
         setData((res.data.data || []).map(mapApiYearToYear));
       } else {
@@ -114,7 +144,7 @@ export default function YearPage() {
 
   useEffect(() => {
     fetchAll();
-  }, []);
+  }, [companyId]);
 
   const getBrandName = (id: string) =>
     brands.find((item) => item.id === id)?.label || "";
@@ -123,16 +153,26 @@ export default function YearPage() {
 
   // Drawer ke liye sirf ACTIVE brands / models.
   // Edit me current brand/model bhi rakhe hain taaki value blank na ho.
-  const brandOptions = useMemo(
+  const categoryOptions = useMemo(
     () =>
-      brands
-        .filter(
-          (item) => item.status === "active" || item.id === editing?.brandId,
-        )
-        .map((item) => ({ id: item.id, label: item.label })),
-    [brands, editing],
+      categories
+        .filter((c) => c.status === "active" || c.id === editing?.categoryId)
+        .map(({ id, label }) => ({ id, label })),
+    [categories, editing],
   );
 
+  const brandOptions = useMemo(() => {
+    const activeCats = new Set(
+      categories.filter((c) => c.status === "active").map((c) => c.id),
+    );
+    return brands
+      .filter(
+        (b) =>
+          (b.status === "active" && activeCats.has(b.categoryId)) ||
+          b.id === editing?.brandId,
+      )
+      .map((b) => ({ id: b.id, label: b.label, categoryId: b.categoryId }));
+  }, [brands, categories, editing]);
   const modelOptions = useMemo(
     () =>
       models
@@ -175,6 +215,8 @@ export default function YearPage() {
       brandId: Number(item.brandId),
       modelId: Number(item.modelId),
       year: Number(item.year),
+      companyId,
+      categoryId: Number(item.categoryId),
       status: item.status,
     };
 
@@ -258,7 +300,7 @@ export default function YearPage() {
     try {
       const response = await Delete(
         "master/year/delete",
-        { yearId: Number(row.id) },
+        { yearId: Number(row.id), companyId },
         false,
       );
 
@@ -278,7 +320,11 @@ export default function YearPage() {
     try {
       const responses = await Promise.all(
         rows.map((row) =>
-          Delete("master/year/delete", { yearId: Number(row.original.id) }, false),
+          Delete(
+            "master/year/delete",
+            { yearId: Number(row.original.id), companyId },
+            false,
+          ),
         ),
       );
 
@@ -343,7 +389,9 @@ export default function YearPage() {
             setEditing(emptyYear());
             setDrawerOpen(true);
           }}
-          onExportExcel={() => exportToExcel(exportRows, exportColumns, "years")}
+          onExportExcel={() =>
+            exportToExcel(exportRows, exportColumns, "years")
+          }
           onExportPdf={() =>
             exportToPdf(exportRows, exportColumns, "Year List", "years")
           }
@@ -401,6 +449,7 @@ export default function YearPage() {
           setEditing(null);
         }}
         year={editing}
+         categories={categoryOptions}
         brands={brandOptions}
         models={modelOptions}
         onSave={handleSave}

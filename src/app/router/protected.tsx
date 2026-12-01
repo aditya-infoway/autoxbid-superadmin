@@ -39,40 +39,46 @@ const protectedRoutes: RouteObject = {
           ],
         },
 
-        {
-          path: "master",
-          children: [
-            {
-              index: true,
-              element: <Navigate to="/master/brand" replace />,
-            },
-            {
-              path: "brand",
-              lazy: async () => ({
-                Component: (await import("@/app/pages/master/brand")).default,
-              }),
-            },
-            {
-              path: "model",
-              lazy: async () => ({
-                Component: (await import("@/app/pages/master/model")).default,
-              }),
-            },
-            {
-              path: "year",
-              lazy: async () => ({
-                Component: (await import("@/app/pages/master/year")).default,
-              }),
-            },
-            {
-              path: "variant",
-              lazy: async () => ({
-                Component: (await import("@/app/pages/master/variant")).default,
-              }),
-            },
-          ],
-        },
-
+      {
+  path: "master",
+  children: [
+    {
+      index: true,
+      element: <Navigate to="/master/category" replace />,
+    },
+     {
+      path: "category",
+      lazy: async () => ({
+        Component: (await import("@/app/pages/master/category")).default,
+      }),
+    },
+    {
+      path: "brand",
+      lazy: async () => ({
+        Component: (await import("@/app/pages/master/brand")).default,
+      }),
+    },
+    {
+      path: "model",
+      lazy: async () => ({
+        Component: (await import("@/app/pages/master/model")).default,
+      }),
+    },
+     {
+      path: "year",
+      lazy: async () => ({
+        Component: (await import("@/app/pages/master/year")).default,
+      }),
+    },
+    {
+      path: "variant",
+      lazy: async () => ({
+        Component: (await import("@/app/pages/master/variant")).default,
+      }),
+    },
+  ],
+},
+      
 
         {
           path: "master/quotation-master",
