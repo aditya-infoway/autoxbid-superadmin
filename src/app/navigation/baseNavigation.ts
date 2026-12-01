@@ -80,6 +80,13 @@ export const baseNavigationObj: Record<string, NavigationTree> = {
     title: "User Master",
     icon: "userMaster",
   },
+    seller: {
+    id: "seller",
+    type: "item",
+    path: "/seller/create",
+    title: "Seller",
+    icon: "seller",
+  },
 
   logout: {
     id: "logout",
