@@ -644,6 +644,44 @@ const protectedRoutes: RouteObject = {
           ],
         },
 
+        // ============================================================
+        // SELLER
+        // ============================================================
+        {
+          path: "seller",
+          children: [
+            {
+              index: true,
+              element: <Navigate to="/seller/list" replace />,
+            },
+            {
+              path: "auction",
+              lazy: async () => ({
+                Component: (await import("@/app/pages/seller/auction")).default,
+              }),
+            },
+            {
+              path: "auction/create",
+              lazy: async () => ({
+                Component: (await import("@/app/pages/seller/auction/form"))
+                  .default,
+              }),
+            },
+            {
+              path: "list",
+              lazy: async () => ({
+                Component: (await import("@/app/pages/seller")).default,
+              }),
+            },
+            {
+              path: "create",
+              lazy: async () => ({
+                Component: (await import("@/app/pages/seller/form")).default,
+              }),
+            },
+          ],
+        },
+
         // In your route configuration file
         {
           path: "user-master",
