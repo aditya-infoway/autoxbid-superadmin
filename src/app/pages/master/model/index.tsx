@@ -21,7 +21,7 @@ import {
   toastsuccessmsg,
   toasterrormsg,
 } from "@/ApiHelper";
-
+import { getCompanyId } from "../shared/company";
 import { exportToExcel, exportToPdf } from "../shared/export";
 import { MasterTable } from "../shared/MasterTable";
 import { MasterToolbar } from "../shared/MasterToolbar";
@@ -35,9 +35,17 @@ interface BrandItem {
   id: string;
   label: string;
   status: string;
+  categoryId: string;
+}
+
+interface CategoryItem {
+  id: string;
+  label: string;
+  status: string;
 }
 
 export default function ModelPage() {
+  const companyId = getCompanyId();
   const [data, setData] = useState<Model[]>([]);
   const [brands, setBrands] = useState<BrandItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -53,63 +61,96 @@ export default function ModelPage() {
   const [filterBrand, setFilterBrand] = useState("");
   const [filterName, setFilterName] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
+  const [categories, setCategories] = useState<CategoryItem[]>([]);
 
   // Fetch brands + models
- const fetchAll = async () => {
-  setLoading(true);
-
-  // Brands alag fetch (model API fail ho to bhi brands aaye)
-  try {
-    const brandRes = await Get("master/brand/list", {}, false);
-
-    if (brandRes.data?.success) {
-      setBrands(
-        (brandRes.data.data || []).map((item: any) => ({
-          id: String(item.brandId),
-          label: item.brandName,
-          status: item.status,
-        })),
-      );
+  const fetchAll = async () => {
+    if (!companyId) {
+      toasterrormsg("Company ID not found. Please log in again.");
+      setLoading(false);
+      return;
     }
-  } catch (error) {
-    toasterrormsg("Something went wrong while fetching brands.");
-  }
+    setLoading(true);
 
-  // Models
-  try {
-    const modelRes = await Get("master/model/list", {}, false);
-
-    if (modelRes.data?.success) {
-      setData((modelRes.data.data || []).map(mapApiModelToModel));
-    } else {
-      toasterrormsg(modelRes.data?.message || "Failed to fetch models.");
+    try {
+      const catRes = await Get("master/category/list", { companyId }, false);
+      if (catRes.data?.success) {
+        setCategories(
+          (catRes.data.data || []).map((c: any) => ({
+            id: String(c.categoryId),
+            label: c.categoryName,
+            status: c.status,
+          })),
+        );
+      }
+    } catch (error) {
+      setCategories([]);
     }
-  } catch (error) {
-    // model backend abhi nahi bana, isliye toast nahi dikha rahe
-    setData([]);
-  } finally {
-    setLoading(false);
-  }
-};
+
+    // Brands alag fetch (model API fail ho to bhi brands aaye)
+    try {
+      const brandRes = await Get("master/brand/list", { companyId }, false);
+
+      if (brandRes.data?.success) {
+        setBrands(
+          (brandRes.data.data || []).map((item: any) => ({
+            id: String(item.brandId),
+            label: item.brandName,
+            status: item.status,
+            categoryId: String(item.categoryId),
+          })),
+        );
+      }
+    } catch (error) {
+      toasterrormsg("Something went wrong while fetching brands.");
+    }
+
+    // Models
+    try {
+      const modelRes = await Get("master/model/list", { companyId }, false);
+
+      if (modelRes.data?.success) {
+        setData((modelRes.data.data || []).map(mapApiModelToModel));
+      } else {
+        toasterrormsg(modelRes.data?.message || "Failed to fetch models.");
+      }
+    } catch (error) {
+      // model backend abhi nahi bana, isliye toast nahi dikha rahe
+      setData([]);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
     fetchAll();
-  }, []);
+  }, [companyId]);
 
   const getBrandName = (id: string) =>
     brands.find((item) => item.id === id)?.label || "";
 
   // Drawer combobox: sirf ACTIVE brands.
   // Edit me us model ka current brand bhi rakha hai taaki value blank na ho jaye.
-  const brandOptions = useMemo(
+  const categoryOptions = useMemo(
     () =>
-      brands
-        .filter(
-          (item) => item.status === "active" || item.id === editing?.brandId,
-        )
-        .map((item) => ({ id: item.id, label: item.label })),
-    [brands, editing],
+      categories
+        .filter((c) => c.status === "active" || c.id === editing?.categoryId)
+        .map(({ id, label }) => ({ id, label })),
+    [categories, editing],
   );
+
+  const brandOptions = useMemo(() => {
+    const activeCats = new Set(
+      categories.filter((c) => c.status === "active").map((c) => c.id),
+    );
+    return brands
+      .filter(
+        (b) =>
+          (b.status === "active" && activeCats.has(b.categoryId)) ||
+          b.id === editing?.brandId,
+      )
+      .map((b) => ({ id: b.id, label: b.label, categoryId: b.categoryId }));
+  }, [brands, categories, editing]);
 
   const columns = useMemo(
     () => createColumns(getBrandName),
@@ -145,6 +186,8 @@ export default function ModelPage() {
     try {
       const formData = new FormData();
 
+      formData.append("companyId", String(companyId));
+      formData.append("categoryId", item.categoryId);
       formData.append("brandId", item.brandId);
       formData.append("modelName", item.modelName);
       formData.append("status", item.status);
@@ -200,6 +243,8 @@ export default function ModelPage() {
 
     try {
       const formData = new FormData();
+      formData.append("companyId", String(companyId));
+      formData.append("categoryId", item.categoryId);
       formData.append("modelId", String(item.id));
       formData.append("brandId", item.brandId);
       formData.append("modelName", item.modelName);
@@ -226,7 +271,7 @@ export default function ModelPage() {
     try {
       const response = await Delete(
         "master/model/delete",
-        { modelId: Number(row.id) },
+        { modelId: Number(row.id), companyId: String(companyId) },
         false,
       );
 
@@ -250,7 +295,7 @@ export default function ModelPage() {
         rows.map((row) =>
           Delete(
             "master/model/delete",
-            { modelId: Number(row.original.id) },
+            { modelId: Number(row.original.id), companyId },
             false,
           ),
         ),
@@ -377,6 +422,7 @@ export default function ModelPage() {
           setEditing(null);
         }}
         model={editing}
+        categories={categoryOptions}
         brands={brandOptions}
         onSave={handleSave}
       />

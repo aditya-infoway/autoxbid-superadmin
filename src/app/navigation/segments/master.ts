@@ -7,6 +7,12 @@ export const master: NavigationTree = {
  childs: [
   // Brand, Model, Variant & Year
   {
+    id: "master.category",
+    type: "item",
+    path: "/master/category",
+    title: "Category",
+  },
+  {
     id: "master.brand",
     type: "item",
     path: "/master/brand",

@@ -19,12 +19,16 @@ interface OptionItem {
   id: string;
   label: string;
 }
+interface BrandOption extends OptionItem {
+  categoryId: string;
+}
 
 interface ModelDrawerProps {
   isOpen: boolean;
   close: () => void;
   model: Model | null;
-  brands: OptionItem[]; // sirf active brands (page se filter hoke aate hain)
+  categories: OptionItem[];
+  brands: BrandOption[];
   onSave: (model: Model) => void;
 }
 
@@ -32,6 +36,7 @@ export function ModelDrawer({
   isOpen,
   close,
   model,
+  categories,
   brands,
   onSave,
 }: ModelDrawerProps) {
@@ -45,11 +50,13 @@ export function ModelDrawer({
     handleSubmit,
     reset,
     setValue,
+
     control,
     watch,
     formState: { errors },
   } = useForm<Model>({
     defaultValues: {
+      categoryId: "",
       brandId: "",
       modelName: "",
       logo: "",
@@ -58,6 +65,7 @@ export function ModelDrawer({
   });
 
   const status = watch("status");
+  const categoryId = watch("categoryId");
 
   useEffect(() => {
     if (isOpen) {
@@ -115,7 +123,7 @@ export function ModelDrawer({
           leave="ease-in transform-gpu transition-transform duration-200"
           leaveFrom="translate-x-0"
           leaveTo="translate-x-full"
-          className="fixed top-0 right-0 flex h-full w-full max-w-md flex-col bg-white dark:bg-dark-700"
+          className="dark:bg-dark-700 fixed top-0 right-0 flex h-full w-full max-w-md flex-col bg-white"
         >
           {/* Header */}
           <div className="bg-primary-600 dark:bg-primary-500 flex items-center justify-between px-5 py-4">
@@ -191,6 +199,34 @@ export function ModelDrawer({
                 <p className="text-xs text-gray-500">PNG, JPG or WEBP</p>
               </div>
 
+              {/* Select Category */}
+              <div>
+                <label className="mb-2 block text-sm font-medium">
+                  Select Category
+                </label>
+                <Controller
+                  control={control}
+                  name="categoryId"
+                  rules={{ required: "Category is required" }}
+                  render={({ field: { value, onChange } }) => (
+                    <Combobox
+                      data={categories}
+                      value={categories.find((c) => c.id === value) || null}
+                      onChange={(item: any) => {
+                        onChange(item.id);
+                        setValue("brandId", "");
+                      }}
+                      displayField="label"
+                      searchFields={["label"]}
+                      placeholder="Select category"
+                      error={errors.categoryId?.message}
+                    />
+                  )}
+                />
+              </div>
+
+
+
               {/* Select Brand (Combobox) */}
               <div>
                 <label className="mb-2 block text-sm font-medium">
@@ -202,12 +238,12 @@ export function ModelDrawer({
                   rules={{ required: "Brand is required" }}
                   render={({ field: { value, onChange } }) => (
                     <Combobox
-                      data={brands}
+                      data={brands.filter((b) => b.categoryId === categoryId)}
                       value={brands.find((item) => item.id === value) || null}
                       onChange={(item: any) => onChange(item.id)}
                       displayField="label"
                       searchFields={["label"]}
-                      placeholder="Select brand"
+                      placeholder={categoryId ? "Select brand" : "Select category first"}
                       error={errors.brandId?.message}
                     />
                   )}
@@ -226,9 +262,7 @@ export function ModelDrawer({
 
               {/* Status Toggle */}
               <div>
-                <label className="mb-3 block text-sm font-medium">
-                  Status
-                </label>
+                <label className="mb-3 block text-sm font-medium">Status</label>
 
                 <div className="flex items-center">
                   <button

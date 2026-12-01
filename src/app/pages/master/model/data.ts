@@ -2,6 +2,7 @@ import { URL } from "@/ApiHelper";
 
 export interface Model {
   id: string;
+  categoryId: string;
   brandId: string;
   logo: string;
   logoFile?: File;
@@ -32,6 +33,7 @@ export const getFileUrl = (
 
 export const emptyModel = (): Model => ({
   id: "",
+  categoryId: "",
   brandId: "",
   logo: "",
   modelName: "",
@@ -41,6 +43,7 @@ export const emptyModel = (): Model => ({
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const mapApiModelToModel = (item: any): Model => ({
   id: String(item.modelId),
+  categoryId: item.categoryId != null ? String(item.categoryId) : "",
   brandId: String(item.brandId),
   logo: getFileUrl(item.logo),
   modelName: item.modelName ?? "",

@@ -8,7 +8,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { useEffect, useMemo, useState } from "react";
-
+import { getCompanyId } from "../shared/company";
 import { Page } from "@/components/shared/Page";
 import { Input } from "@/components/ui";
 import { Listbox } from "@/components/shared/form/StyledListbox";
@@ -35,6 +35,7 @@ interface BrandItem {
   id: string;
   label: string;
   status: string;
+  categoryId: string;
 }
 
 interface ModelItem {
@@ -51,7 +52,14 @@ interface YearItem {
   status: string;
 }
 
+interface CategoryItem {
+  id: string;
+  label: string;
+  status: string;
+}
+
 export default function VariantPage() {
+  const companyId = getCompanyId();
   const [data, setData] = useState<Variant[]>([]);
   const [brands, setBrands] = useState<BrandItem[]>([]);
   const [models, setModels] = useState<ModelItem[]>([]);
@@ -69,19 +77,41 @@ export default function VariantPage() {
   const [filterBrand, setFilterBrand] = useState("");
   const [filterName, setFilterName] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
+  const [categories, setCategories] = useState<CategoryItem[]>([]);
 
   // Sab alag-alag fetch (ek fail ho to baaki na rukein)
   const fetchAll = async () => {
+    if (!companyId) {
+      toasterrormsg("Company ID not found. Please log in again.");
+      setLoading(false);
+      return;
+    }
     setLoading(true);
 
     try {
-      const res = await Get("master/brand/list", {}, false);
+      const res = await Get("master/category/list", { companyId }, false);
+      if (res.data?.success) {
+        setCategories(
+          (res.data.data || []).map((item: any) => ({
+            id: String(item.categoryId),
+            label: item.categoryName,
+            status: item.status,
+          })),
+        );
+      }
+    } catch (error) {
+      setCategories([]);
+    }
+
+    try {
+      const res = await Get("master/brand/list", { companyId }, false);
       if (res.data?.success) {
         setBrands(
           (res.data.data || []).map((item: any) => ({
             id: String(item.brandId),
             label: item.brandName,
             status: item.status,
+            categoryId: String(item.categoryId),
           })),
         );
       }
@@ -90,7 +120,7 @@ export default function VariantPage() {
     }
 
     try {
-      const res = await Get("master/model/list", {}, false);
+      const res = await Get("master/model/list", { companyId }, false);
       if (res.data?.success) {
         setModels(
           (res.data.data || []).map((item: any) => ({
@@ -106,7 +136,7 @@ export default function VariantPage() {
     }
 
     try {
-      const res = await Get("master/year/list", {}, false);
+      const res = await Get("master/year/list", { companyId }, false);
       if (res.data?.success) {
         setYears(
           (res.data.data || []).map((item: any) => ({
@@ -122,7 +152,7 @@ export default function VariantPage() {
     }
 
     try {
-      const res = await Get("master/variant/list", {}, false);
+      const res = await Get("master/variant/list", { companyId }, false);
       if (res.data?.success) {
         setData((res.data.data || []).map(mapApiVariantToVariant));
       } else {
@@ -138,7 +168,7 @@ export default function VariantPage() {
 
   useEffect(() => {
     fetchAll();
-  }, []);
+  }, [companyId]);
 
   const getBrandName = (id: string) =>
     brands.find((item) => item.id === id)?.label || "";
@@ -149,16 +179,26 @@ export default function VariantPage() {
 
   // Drawer ke liye sirf ACTIVE brand / model / year.
   // Edit me current value bhi rakhi hai taaki field blank na ho.
-  const brandOptions = useMemo(
+  const categoryOptions = useMemo(
     () =>
-      brands
-        .filter(
-          (item) => item.status === "active" || item.id === editing?.brandId,
-        )
-        .map((item) => ({ id: item.id, label: item.label })),
-    [brands, editing],
+      categories
+        .filter((c) => c.status === "active" || c.id === editing?.categoryId)
+        .map(({ id, label }) => ({ id, label })),
+    [categories, editing],
   );
 
+  const brandOptions = useMemo(() => {
+    const activeCats = new Set(
+      categories.filter((c) => c.status === "active").map((c) => c.id),
+    );
+    return brands
+      .filter(
+        (b) =>
+          (b.status === "active" && activeCats.has(b.categoryId)) ||
+          b.id === editing?.brandId,
+      )
+      .map((b) => ({ id: b.id, label: b.label, categoryId: b.categoryId }));
+  }, [brands, categories, editing]);
   const modelOptions = useMemo(
     () =>
       models
@@ -223,6 +263,8 @@ export default function VariantPage() {
     try {
       const formData = new FormData();
 
+       formData.append("companyId", String(companyId));
+      formData.append("categoryId", item.categoryId);
       formData.append("brandId", item.brandId);
       formData.append("modelId", item.modelId);
       formData.append("yearId", item.yearId);
@@ -308,7 +350,7 @@ export default function VariantPage() {
     try {
       const response = await Delete(
         "master/variant/delete",
-        { variantId: Number(row.id) },
+         { variantId: Number(row.id), companyId },
         false,
       );
 
@@ -332,7 +374,7 @@ export default function VariantPage() {
         rows.map((row) =>
           Delete(
             "master/variant/delete",
-            { variantId: Number(row.original.id) },
+           { variantId: Number(row.original.id), companyId },
             false,
           ),
         ),
@@ -459,6 +501,7 @@ export default function VariantPage() {
           setEditing(null);
         }}
         variant={editing}
+        categories={categoryOptions}
         brands={brandOptions}
         models={modelOptions}
         years={yearOptions}
