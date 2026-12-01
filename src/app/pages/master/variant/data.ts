@@ -2,6 +2,7 @@ import { URL } from "@/ApiHelper";
 
 export interface Variant {
   id: string;
+  categoryId: string;
   brandId: string;
   modelId: string;
   yearId: string;
@@ -34,6 +35,7 @@ export const getFileUrl = (
 
 export const emptyVariant = (): Variant => ({
   id: "",
+  categoryId: "",
   brandId: "",
   modelId: "",
   yearId: "",
@@ -45,6 +47,7 @@ export const emptyVariant = (): Variant => ({
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const mapApiVariantToVariant = (item: any): Variant => ({
   id: String(item.variantId),
+  categoryId: item.categoryId != null ? String(item.categoryId) : "",
   brandId: String(item.brandId),
   modelId: String(item.modelId),
   yearId: String(item.yearId),

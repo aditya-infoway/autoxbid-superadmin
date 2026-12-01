@@ -2,6 +2,8 @@ import { URL } from "@/ApiHelper";
 
 export interface Brand {
   id: string;
+  companyId?: number;
+  categoryId?: string;
   brandName: string;
   logo: string;
   logoFile?: File;
@@ -12,10 +14,7 @@ export interface Brand {
 // "http://localhost:8010/" -> "http://localhost:8010"
 const FILE_BASE_URL = URL.localurl.replace(/\/+$/, "");
 
-export const getFileUrl = (
-  path?: string | null,
-  folder = "brand",
-): string => {
+export const getFileUrl = (path?: string | null, folder = "brand"): string => {
   if (!path) return "";
 
   // full URL / blob / data URL ho to as-is
@@ -33,6 +32,7 @@ export const getFileUrl = (
 export const emptyBrand = (): Brand => ({
   id: "",
   brandName: "",
+  categoryId: "",
   logo: "",
   status: "active",
 });
@@ -40,6 +40,8 @@ export const emptyBrand = (): Brand => ({
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const mapApiBrandToBrand = (item: any): Brand => ({
   id: String(item.brandId),
+  companyId: item.companyId,
+  categoryId: item.categoryId != null ? String(item.categoryId) : "",
   brandName: item.brandName,
   logo: getFileUrl(item.logo),
   status: item.status,

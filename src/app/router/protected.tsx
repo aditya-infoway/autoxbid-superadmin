@@ -44,7 +44,13 @@ const protectedRoutes: RouteObject = {
   children: [
     {
       index: true,
-      element: <Navigate to="/master/brand" replace />,
+      element: <Navigate to="/master/category" replace />,
+    },
+     {
+      path: "category",
+      lazy: async () => ({
+        Component: (await import("@/app/pages/master/category")).default,
+      }),
     },
     {
       path: "brand",
