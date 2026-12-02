@@ -6,16 +6,24 @@ export const COMPANY_TYPES = ["Bank", "NBFC", "Financial Institution"] as const;
 
 export type CompanyType = (typeof COMPANY_TYPES)[number];
 
+export type SellerStatus = "active" | "inactive";
+
 export interface Seller {
+  id: string;
   companyCode: string;
   companyName: string;
   companyType: CompanyType;
   contactPersonName: string;
   mobileNo: string;
   city: string;
+  status: SellerStatus;
+  createdAt: string;
 }
 
-export type NewSeller = Omit<Seller, "companyCode">;
+export type NewSeller = Pick<
+  Seller,
+  "companyName" | "companyType" | "contactPersonName" | "mobileNo" | "city"
+>;
 
 let sellers: Seller[] = [];
 let nextNumber = 1;
@@ -38,13 +46,18 @@ export const getNextSellerCode = () => formatCode(nextNumber);
 
 export function addSeller(data: NewSeller): Seller {
   // Fields are copied one by one so passwords and documents are never stored here
+  const code = formatCode(nextNumber);
+
   const seller: Seller = {
-    companyCode: formatCode(nextNumber),
+    id: code,
+    companyCode: code,
     companyName: data.companyName,
     companyType: data.companyType,
     contactPersonName: data.contactPersonName,
     mobileNo: data.mobileNo,
     city: data.city,
+    status: "active",
+    createdAt: new Date().toISOString(),
   };
 
   nextNumber += 1;
@@ -54,8 +67,22 @@ export function addSeller(data: NewSeller): Seller {
   return seller;
 }
 
-export function removeSeller(companyCode: string) {
-  sellers = sellers.filter((seller) => seller.companyCode !== companyCode);
+export function removeSellers(ids: string[]) {
+  const set = new Set(ids);
+  sellers = sellers.filter((seller) => !set.has(seller.id));
+  notify();
+}
+
+export function removeSeller(id: string) {
+  removeSellers([id]);
+}
+
+export function toggleSellerStatus(id: string) {
+  sellers = sellers.map((seller) =>
+    seller.id === id
+      ? { ...seller, status: seller.status === "active" ? "inactive" : "active" }
+      : seller,
+  );
   notify();
 }
 
