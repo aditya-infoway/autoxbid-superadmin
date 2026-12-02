@@ -88,7 +88,6 @@ export default function YearPage() {
             id: String(item.categoryId),
             label: item.categoryName,
             status: item.status,
-            categoryId: String(item.categoryId),
           })),
         );
       }
@@ -104,6 +103,7 @@ export default function YearPage() {
             id: String(item.brandId),
             label: item.brandName,
             status: item.status,
+            categoryId: item.categoryId != null ? String(item.categoryId) : "",
           })),
         );
       }
@@ -273,6 +273,8 @@ export default function YearPage() {
         "master/year/update",
         {
           yearId: Number(item.id),
+          companyId,
+          categoryId: Number(item.categoryId),
           brandId: Number(item.brandId),
           modelId: Number(item.modelId),
           year: Number(item.year),
@@ -449,7 +451,7 @@ export default function YearPage() {
           setEditing(null);
         }}
         year={editing}
-         categories={categoryOptions}
+        categories={categoryOptions}
         brands={brandOptions}
         models={modelOptions}
         onSave={handleSave}

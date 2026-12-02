@@ -1,182 +1,158 @@
-// Import Dependencies
-import { useState } from "react";
-import { useNavigate } from "react-router";
 import {
-  MagnifyingGlassIcon,
-  PlusIcon,
-  TrashIcon,
-} from "@heroicons/react/24/outline";
+  getCoreRowModel,
+  getFilteredRowModel,
+  getPaginationRowModel,
+  getSortedRowModel,
+  RowSelectionState,
+  SortingState,
+  useReactTable,
+} from "@tanstack/react-table";
+import { useMemo, useState } from "react";
+import { useNavigate } from "react-router";
 
-// Local Imports
 import { Page } from "@/components/shared/Page";
-import { Button, Card, Input } from "@/components/ui";
-import { removeAuction, useAuctions } from "./auctionData";
+import { Input } from "@/components/ui";
+import { Listbox } from "@/components/shared/form/StyledListbox";
+import { fuzzyFilter } from "@/utils/react-table/fuzzyFilter";
+import { toastsuccessmsg } from "@/ApiHelper";
+import { exportToExcel, exportToPdf } from "@/app/pages/master/shared/export";
+import { MasterTable } from "@/app/pages/master/shared/MasterTable";
+import { MasterToolbar } from "@/app/pages/master/shared/MasterToolbar";
 
-// ----------------------------------------------------------------------
+import { columns, exportColumns } from "./columns";
+import { removeAuctions, useAuctions } from "./auctionData";
+import type { Auction } from "./auctionData";
 
-const PAGE_SIZE = 10;
-
-const COLUMNS = [
-  "Auction No.",
-  "Company",
-  "Vehicle",
-  "Registration No.",
-  "Year",
-  "Fuel Type",
-  "Actions",
+const statusFilterOptions = [
+  { id: "", label: "All" },
+  { id: "draft", label: "Draft" },
+  { id: "upcoming", label: "Upcoming" },
+  { id: "live", label: "Live" },
 ];
 
 export default function AuctionListPage() {
   const navigate = useNavigate();
-  const auctions = useAuctions();
+  const data = useAuctions();
 
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
-  const [deleteNo, setDeleteNo] = useState<string | null>(null);
+  const [globalFilter, setGlobalFilter] = useState("");
+  const [sorting, setSorting] = useState<SortingState>([]);
+  const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
 
-  const query = search.trim().toLowerCase();
+  const [showFilters, setShowFilters] = useState(false);
+  const [filterReg, setFilterReg] = useState("");
+  const [filterStatus, setFilterStatus] = useState("");
 
-  const filtered = auctions.filter((auction) =>
-    Object.values(auction).some((value) =>
-      String(value).toLowerCase().includes(query),
-    ),
-  );
+  // Search and filter
+  const filteredData = useMemo(() => {
+    return data.filter((item) => {
+      if (
+        filterReg &&
+        !item.registrationNo.toLowerCase().includes(filterReg.toLowerCase())
+      ) {
+        return false;
+      }
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const currentPage = Math.min(page, totalPages);
+      if (filterStatus && item.status !== filterStatus) {
+        return false;
+      }
 
-  const rows = filtered.slice(
-    (currentPage - 1) * PAGE_SIZE,
-    currentPage * PAGE_SIZE,
-  );
+      return true;
+    });
+  }, [data, filterReg, filterStatus]);
+
+  const handleDeleteOne = (item: Auction) => {
+    removeAuctions([item.id]);
+    setRowSelection((prev) => {
+      const next = { ...prev };
+      delete next[item.id];
+      return next;
+    });
+    toastsuccessmsg("Auction deleted successfully.");
+  };
+
+  const handleDeleteMany = (rows: { original: Auction }[]) => {
+    removeAuctions(rows.map((row) => row.original.id));
+    setRowSelection({});
+    toastsuccessmsg("Selected auctions deleted successfully.");
+  };
+
+  const table = useReactTable({
+    data: filteredData,
+    columns,
+    state: {
+      globalFilter,
+      sorting,
+      rowSelection,
+    },
+    enableRowSelection: true,
+    getRowId: (row) => row.id,
+
+    meta: {
+      deleteRow: (row) => handleDeleteOne(row.original),
+      deleteRows: (rows) => handleDeleteMany(rows),
+    },
+
+    filterFns: {
+      fuzzy: fuzzyFilter,
+    },
+
+    globalFilterFn: fuzzyFilter,
+    onGlobalFilterChange: setGlobalFilter,
+    onSortingChange: setSorting,
+    onRowSelectionChange: setRowSelection,
+
+    getCoreRowModel: getCoreRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+  });
 
   return (
     <Page title="Auction List">
-      <div className="transition-content w-full px-(--margin-x) pb-8">
-        <div className="flex flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between lg:py-6">
-          <h2 className="dark:text-dark-50 text-xl font-medium text-gray-800 lg:text-2xl">
-            Auction List
-          </h2>
-          <Button
-            color="primary"
-            className="w-full gap-2 sm:w-auto"
-            onClick={() => navigate("/seller/auction/create")}
-          >
-            <PlusIcon className="size-4.5" />
-            <span>Add Auction</span>
-          </Button>
-        </div>
+      <div className="transition-content w-full pb-5">
+        <MasterToolbar
+          title="Auction List"
+          createLabel="Create Auction"
+          searchPlaceholder="Search auctions..."
+          table={table}
+          showFilters={showFilters}
+          onToggleFilters={() => setShowFilters((value) => !value)}
+          onCreate={() => navigate("/seller/auction/create")}
+          onExportExcel={() =>
+            exportToExcel(filteredData, exportColumns, "auctions")
+          }
+          onExportPdf={() =>
+            exportToPdf(filteredData, exportColumns, "Auction List", "auctions")
+          }
+          filterPanel={
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Input
+                label="Registration No."
+                value={filterReg}
+                onChange={(e) => setFilterReg(e.target.value)}
+                placeholder="Filter by registration number"
+              />
 
-        <Card>
-          <div className="p-4">
-            <Input
-              classNames={{ root: "w-full sm:max-w-xs" }}
-              aria-label="Search auctions"
-              placeholder="Search auctions..."
-              prefix={<MagnifyingGlassIcon className="size-4.5" />}
-              value={search}
-              onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
-                setSearch(event.target.value);
-                setPage(1);
-              }}
-            />
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left whitespace-nowrap">
-              <thead>
-                <tr className="dark:bg-dark-600 bg-gray-100">
-                  {COLUMNS.map((column) => (
-                    <th
-                      key={column}
-                      className="dark:text-dark-50 px-4 py-3 text-xs font-semibold text-gray-800 uppercase"
-                    >
-                      {column}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="dark:divide-dark-500 divide-y divide-gray-200">
-                {rows.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan={COLUMNS.length}
-                      className="dark:text-dark-300 px-4 py-10 text-center text-sm text-gray-500"
-                    >
-                      {query
-                        ? "No auctions match your search."
-                        : "No auctions added yet."}
-                    </td>
-                  </tr>
-                ) : (
-                  rows.map((auction) => (
-                    <tr key={auction.auctionNo} className="text-sm">
-                      <td className="px-4 py-3 font-medium">
-                        {auction.auctionNo}
-                      </td>
-                      <td className="px-4 py-3">{auction.company}</td>
-                      <td className="px-4 py-3">{auction.vehicle}</td>
-                      <td className="px-4 py-3">{auction.registrationNo}</td>
-                      <td className="px-4 py-3">{auction.year}</td>
-                      <td className="px-4 py-3">{auction.fuelType}</td>
-                      <td className="px-4 py-3">
-                        {deleteNo === auction.auctionNo ? (
-                          <div className="flex gap-2">
-                            <Button
-                              color="error"
-                              onClick={() => {
-                                removeAuction(auction.auctionNo);
-                                setDeleteNo(null);
-                              }}
-                            >
-                              Confirm
-                            </Button>
-                            <Button onClick={() => setDeleteNo(null)}>
-                              Cancel
-                            </Button>
-                          </div>
-                        ) : (
-                          <Button
-                            variant="flat"
-                            color="error"
-                            isIcon
-                            className="size-8 rounded-full"
-                            aria-label={`Delete ${auction.auctionNo}`}
-                            onClick={() => setDeleteNo(auction.auctionNo)}
-                          >
-                            <TrashIcon className="size-4.5" />
-                          </Button>
-                        )}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="flex flex-col items-center justify-between gap-3 p-4 sm:flex-row">
-            <span className="dark:text-dark-300 text-sm text-gray-500">
-              Page {currentPage} of {totalPages} ({filtered.length} records)
-            </span>
-            <div className="flex gap-2">
-              <Button
-                variant="outlined"
-                disabled={currentPage === 1}
-                onClick={() => setPage(currentPage - 1)}
-              >
-                Previous
-              </Button>
-              <Button
-                variant="outlined"
-                disabled={currentPage === totalPages}
-                onClick={() => setPage(currentPage + 1)}
-              >
-                Next
-              </Button>
+              <Listbox
+                data={statusFilterOptions}
+                value={
+                  statusFilterOptions.find((item) => item.id === filterStatus) ||
+                  statusFilterOptions[0]
+                }
+                onChange={(item) => setFilterStatus(item.id)}
+                label="Status"
+                placeholder="All statuses"
+                displayField="label"
+              />
             </div>
-          </div>
-        </Card>
+          }
+        />
+
+        <MasterTable
+          table={table}
+          columnCount={columns.length}
+          emptyMessage="No auctions found. Click Create Auction to add one."
+        />
       </div>
     </Page>
   );
