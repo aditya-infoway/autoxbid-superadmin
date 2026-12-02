@@ -263,7 +263,7 @@ export default function VariantPage() {
     try {
       const formData = new FormData();
 
-       formData.append("companyId", String(companyId));
+      formData.append("companyId", String(companyId));
       formData.append("categoryId", item.categoryId);
       formData.append("brandId", item.brandId);
       formData.append("modelId", item.modelId);
@@ -323,6 +323,8 @@ export default function VariantPage() {
     try {
       const formData = new FormData();
       formData.append("variantId", String(item.id));
+      formData.append("companyId", String(companyId));
+      formData.append("categoryId", item.categoryId);
       formData.append("brandId", item.brandId);
       formData.append("modelId", item.modelId);
       formData.append("yearId", item.yearId);
@@ -350,7 +352,7 @@ export default function VariantPage() {
     try {
       const response = await Delete(
         "master/variant/delete",
-         { variantId: Number(row.id), companyId },
+        { variantId: Number(row.id), companyId },
         false,
       );
 
@@ -374,7 +376,7 @@ export default function VariantPage() {
         rows.map((row) =>
           Delete(
             "master/variant/delete",
-           { variantId: Number(row.original.id), companyId },
+            { variantId: Number(row.original.id), companyId },
             false,
           ),
         ),

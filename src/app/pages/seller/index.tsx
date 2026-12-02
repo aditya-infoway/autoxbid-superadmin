@@ -1,194 +1,256 @@
-// Import Dependencies
-import { useState } from "react";
-import { useNavigate } from "react-router";
 import {
-  MagnifyingGlassIcon,
-  PlusIcon,
-  TrashIcon,
-} from "@heroicons/react/24/outline";
+  getCoreRowModel,
+  getFilteredRowModel,
+  getPaginationRowModel,
+  getSortedRowModel,
+  RowSelectionState,
+  SortingState,
+  useReactTable,
+} from "@tanstack/react-table";
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router";
 
-// Local Imports
 import { Page } from "@/components/shared/Page";
-import { Badge, Button, Card, Input } from "@/components/ui";
-import { removeSeller, useSellers } from "./sellerStore";
+import { Input } from "@/components/ui";
+import { Listbox } from "@/components/shared/form/StyledListbox";
+import { fuzzyFilter } from "@/utils/react-table/fuzzyFilter";
+import { Get, Put, Delete, toastsuccessmsg, toasterrormsg } from "@/ApiHelper";
 
-// ----------------------------------------------------------------------
+import { getCompanyId } from "./shared/company";
+import { exportToExcel, exportToPdf } from "./shared/export";
+import { MasterTable } from "./shared/MasterTable";
+import { MasterToolbar } from "./shared/MasterToolbar";
+import { statusOptions } from "./shared/constants";
 
-const PAGE_SIZE = 10;
-
-const COLUMNS = [
-  "Company Code",
-  "Company Name",
-  "Company Type",
-  "Contact Person",
-  "Mobile No.",
-  "City",
-  "Actions",
-];
+import { createColumns, exportColumns } from "./columns";
+import { mapApiSellerToSeller, Seller } from "./data";
 
 export default function SellerListPage() {
   const navigate = useNavigate();
-  const sellers = useSellers();
+  const companyId = getCompanyId();
 
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
-  const [deleteCode, setDeleteCode] = useState<string | null>(null);
+  const [data, setData] = useState<Seller[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [globalFilter, setGlobalFilter] = useState("");
+  const [sorting, setSorting] = useState<SortingState>([]);
+  const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
 
-  const query = search.trim().toLowerCase();
+  const [showFilters, setShowFilters] = useState(false);
+  const [filterCompanyType, setFilterCompanyType] = useState("");
+  const [filterName, setFilterName] = useState("");
+  const [filterStatus, setFilterStatus] = useState("");
 
-  const filteredSellers = sellers.filter((seller) =>
-    Object.values(seller).some((value) =>
-      String(value).toLowerCase().includes(query),
-    ),
-  );
-
-  const totalPages = Math.max(1, Math.ceil(filteredSellers.length / PAGE_SIZE));
-  const currentPage = Math.min(page, totalPages);
-
-  const visibleSellers = filteredSellers.slice(
-    (currentPage - 1) * PAGE_SIZE,
-    currentPage * PAGE_SIZE,
-  );
-
-  const handleDelete = (companyCode: string) => {
-    removeSeller(companyCode);
-    setDeleteCode(null);
+  const fetchSellers = async () => {
+    if (!companyId) {
+      toasterrormsg("Company ID not found. Please log in again.");
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await Get("master/seller/list", { companyId }, false);
+      if (res.data?.success) {
+        setData((res.data.data || []).map(mapApiSellerToSeller));
+      } else {
+        toasterrormsg(res.data?.message || "Failed to fetch sellers.");
+      }
+    } catch {
+      toasterrormsg("Something went wrong while fetching sellers.");
+      setData([]);
+    } finally {
+      setLoading(false);
+    }
   };
+
+  useEffect(() => {
+    fetchSellers();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [companyId]);
+
+  const columns = useMemo(() => createColumns(), []);
+
+  const filteredData = useMemo(() => {
+    return data.filter((item) => {
+      if (filterCompanyType && item.companyType !== filterCompanyType)
+        return false;
+      if (filterStatus && item.status !== filterStatus) return false;
+      if (
+        filterName &&
+        !item.companyName.toLowerCase().includes(filterName.toLowerCase())
+      )
+        return false;
+      return true;
+    });
+  }, [data, filterCompanyType, filterName, filterStatus]);
+
+  const exportRows = filteredData.map((row) => ({ ...row }));
+
+  const handleToggleStatus = async (item: Seller) => {
+    const newStatus: Seller["status"] =
+      item.status === "active" ? "inactive" : "active";
+    const setStatus = (status: Seller["status"]) =>
+      setData((prev) =>
+        prev.map((v) => (v.id === item.id ? { ...v, status } : v)),
+      );
+    setStatus(newStatus);
+    try {
+      const res = await Put(
+        "master/seller/status",
+        { sellerId: Number(item.id), companyId, status: newStatus },
+        false,
+      );
+      if (res.data?.success) {
+        toastsuccessmsg(res.data?.message || "Status updated.");
+      } else {
+        setStatus(item.status);
+        toasterrormsg(res.data?.message || "Failed to update status.");
+      }
+    } catch {
+      setStatus(item.status);
+      toasterrormsg("Something went wrong while updating status.");
+    }
+  };
+
+  const handleDeleteOne = async (row: { original: Seller }) => {
+    try {
+      const res = await Delete(
+        "master/seller/delete",
+        { sellerId: Number(row.original.id), companyId },
+        false,
+      );
+      if (res.data?.success) {
+        toastsuccessmsg(res.data?.message || "Seller deleted.");
+        setData((prev) => prev.filter((s) => s.id !== row.original.id));
+      } else {
+        toasterrormsg(res.data?.message || "Failed to delete seller.");
+      }
+    } catch {
+      toasterrormsg("Something went wrong while deleting the seller.");
+    }
+  };
+
+  const handleDeleteMany = async (rows: { original: Seller }[]) => {
+    try {
+      const responses = await Promise.all(
+        rows.map((r) =>
+          Delete(
+            "master/seller/delete",
+            { sellerId: Number(r.original.id), companyId },
+            false,
+          ),
+        ),
+      );
+      if (responses.some((r) => !r.data?.success)) {
+        toasterrormsg("Some sellers could not be deleted.");
+        fetchSellers();
+        return;
+      }
+      const ids = new Set(rows.map((r) => r.original.id));
+      setData((prev) => prev.filter((s) => !ids.has(s.id)));
+      setRowSelection({});
+      toastsuccessmsg("Selected sellers deleted successfully.");
+    } catch {
+      toasterrormsg("Something went wrong while deleting sellers.");
+    }
+  };
+
+  const handleEdit = (row: Seller) => {
+    navigate(`/master/seller/create?sellerId=${row.id}`);
+  };
+
+  const table = useReactTable({
+    data: filteredData,
+    columns,
+    state: { globalFilter, sorting, rowSelection },
+    enableRowSelection: true,
+    getRowId: (row) => row.id,
+    meta: {
+      toggleStatus: (row: Seller) => handleToggleStatus(row),
+      deleteRow: (row: { original: Seller }) => handleDeleteOne(row),
+      deleteRows: (rows: { original: Seller }[]) => handleDeleteMany(rows),
+      // Name matters — matches createRowActions default
+      openEditDrawer: (row: Seller) => handleEdit(row),
+    },
+    filterFns: { fuzzy: fuzzyFilter },
+    globalFilterFn: fuzzyFilter,
+    onGlobalFilterChange: setGlobalFilter,
+    onSortingChange: setSorting,
+    onRowSelectionChange: setRowSelection,
+    getCoreRowModel: getCoreRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+  });
+
+  const companyTypeFilter = [
+    { id: "", label: "All" },
+    ...["Bank", "NBFC", "Financial Institution"].map((t) => ({
+      id: t,
+      label: t,
+    })),
+  ];
+  const statusFilterData = [{ id: "", label: "All" }, ...statusOptions];
 
   return (
     <Page title="Seller List">
-      <div className="transition-content w-full px-(--margin-x) pb-8">
-        <div className="flex flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between lg:py-6">
-          <h2 className="dark:text-dark-50 text-xl font-medium text-gray-800 lg:text-2xl">
-            Seller List
-          </h2>
-
-          <Button
-            color="primary"
-            className="w-full gap-2 sm:w-auto"
-            onClick={() => navigate("/seller/create")}
-          >
-            <PlusIcon className="size-4.5" />
-            <span>Add Seller</span>
-          </Button>
-        </div>
-
-        
-
-        <Card>
-          <div className="p-4">
-            <Input
-              classNames={{ root: "w-full sm:max-w-xs" }}
-              aria-label="Search sellers"
-              placeholder="Search sellers..."
-              prefix={<MagnifyingGlassIcon className="size-4.5" />}
-              value={search}
-              onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
-                setSearch(event.target.value);
-                setPage(1);
-              }}
-            />
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left whitespace-nowrap">
-              <thead>
-                <tr className="dark:bg-dark-600 bg-gray-100">
-                  {COLUMNS.map((column) => (
-                    <th
-                      key={column}
-                      className="dark:text-dark-50 px-4 py-3 text-xs font-semibold text-gray-800 uppercase"
-                    >
-                      {column}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-
-              <tbody className="dark:divide-dark-500 divide-y divide-gray-200">
-                {visibleSellers.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan={COLUMNS.length}
-                      className="dark:text-dark-300 px-4 py-10 text-center text-sm text-gray-500"
-                    >
-                      {query
-                        ? "No sellers match your search."
-                        : "No sellers added yet."}
-                    </td>
-                  </tr>
-                ) : (
-                  visibleSellers.map((seller) => (
-                    <tr key={seller.companyCode} className="text-sm">
-                      <td className="px-4 py-3 font-medium">
-                        {seller.companyCode}
-                      </td>
-                      <td className="px-4 py-3">{seller.companyName}</td>
-                      <td className="px-4 py-3">
-                        <Badge color="primary" variant="soft">
-                          {seller.companyType}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3">{seller.contactPersonName}</td>
-                      <td className="px-4 py-3">{seller.mobileNo}</td>
-                      <td className="px-4 py-3">{seller.city}</td>
-                      <td className="px-4 py-3">
-                        {deleteCode === seller.companyCode ? (
-                          <div className="flex gap-2">
-                            <Button
-                              color="error"
-                              onClick={() => handleDelete(seller.companyCode)}
-                            >
-                              Confirm
-                            </Button>
-                            <Button onClick={() => setDeleteCode(null)}>
-                              Cancel
-                            </Button>
-                          </div>
-                        ) : (
-                          <Button
-                            variant="flat"
-                            color="error"
-                            isIcon
-                            className="size-8 rounded-full"
-                            aria-label={`Delete ${seller.companyName}`}
-                            onClick={() => setDeleteCode(seller.companyCode)}
-                          >
-                            <TrashIcon className="size-4.5" />
-                          </Button>
-                        )}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          <div className="flex flex-col items-center justify-between gap-3 p-4 sm:flex-row">
-            <span className="dark:text-dark-300 text-sm text-gray-500">
-              Page {currentPage} of {totalPages} ({filteredSellers.length}{" "}
-              records)
-            </span>
-
-            <div className="flex gap-2">
-              <Button
-                variant="outlined"
-                disabled={currentPage === 1}
-                onClick={() => setPage(currentPage - 1)}
-              >
-                Previous
-              </Button>
-              <Button
-                variant="outlined"
-                disabled={currentPage === totalPages}
-                onClick={() => setPage(currentPage + 1)}
-              >
-                Next
-              </Button>
+      <div className="transition-content w-full pb-5">
+        <MasterToolbar
+          title="Seller"
+          createLabel="Add Seller"
+          searchPlaceholder="Search sellers..."
+          table={table}
+          showFilters={showFilters}
+          onToggleFilters={() => setShowFilters((v) => !v)}
+          onCreate={() => navigate("/master/seller/create")}
+          onExportExcel={() =>
+            exportToExcel(exportRows, exportColumns, "sellers")
+          }
+          onExportPdf={() =>
+            exportToPdf(exportRows, exportColumns, "Seller List", "sellers")
+          }
+          filterPanel={
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Listbox
+                data={companyTypeFilter}
+                value={
+                  companyTypeFilter.find((i) => i.id === filterCompanyType) ||
+                  companyTypeFilter[0]
+                }
+                onChange={(item) => setFilterCompanyType(item.id)}
+                label="Company Type"
+                placeholder="All types"
+                displayField="label"
+              />
+              <Input
+                label="Company Name"
+                value={filterName}
+                onChange={(e) => setFilterName(e.target.value)}
+                placeholder="Filter by company name"
+              />
+              <Listbox
+                data={statusFilterData}
+                value={
+                  statusFilterData.find((i) => i.id === filterStatus) ||
+                  statusFilterData[0]
+                }
+                onChange={(item) => setFilterStatus(item.id)}
+                label="Status"
+                placeholder="All statuses"
+                displayField="label"
+              />
             </div>
-          </div>
-        </Card>
+          }
+        />
+
+        <MasterTable
+          table={table}
+          columnCount={columns.length}
+          emptyMessage={
+            loading
+              ? "Loading sellers..."
+              : "No sellers found. Click Add Seller to create one."
+          }
+        />
       </div>
     </Page>
   );
