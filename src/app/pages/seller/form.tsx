@@ -36,11 +36,11 @@ import { Page } from "@/components/shared/Page";
 import { Button, Card, Input, Textarea } from "@/components/ui";
 import { FileItem } from "@/components/shared/form/FileItem";
 import { useUnsavedChanges } from "@/app/contexts/unsavedChanges/context";
-import { addSeller, COMPANY_TYPES, getNextSellerCode } from "./sellerStore";
-import type { CompanyType } from "./sellerStore";
+import { Post, Get, toasterrormsg, toastsuccessmsg } from "@/ApiHelper";
+import { getCompanyId } from "./shared/company";
 
 // ----------------------------------------------------------------------
-// Types and validation
+// Types and validation (unchanged from your original)
 // ----------------------------------------------------------------------
 
 interface FormValues {
@@ -176,10 +176,6 @@ const DEFAULT_VALUES: FormValues = {
   confirmPassword: "",
 };
 
-// ----------------------------------------------------------------------
-// Steps and documents
-// ----------------------------------------------------------------------
-
 const STEPS: {
   title: string;
   icon: typeof UserIcon;
@@ -234,7 +230,6 @@ const IMAGE_TYPES: Accept = {
   "image/png": [".png"],
   "image/jpeg": [".jpg", ".jpeg"],
 };
-
 const DOCUMENT_TYPES: Accept = {
   "application/pdf": [".pdf"],
   ...IMAGE_TYPES,
@@ -254,10 +249,6 @@ type DocumentKey = (typeof DOCUMENTS)[number]["key"];
 type DocumentFiles = Partial<Record<DocumentKey, File>>;
 type DocumentErrors = Partial<Record<DocumentKey, string>>;
 
-// ----------------------------------------------------------------------
-// Required label
-// ----------------------------------------------------------------------
-
 function RequiredLabel({ text }: { text: string }) {
   return (
     <>
@@ -266,15 +257,10 @@ function RequiredLabel({ text }: { text: string }) {
   );
 }
 
-// ----------------------------------------------------------------------
-// Dropdown
-// ----------------------------------------------------------------------
-
 interface DropdownOption {
   value: string;
   label: string;
 }
-
 interface DropdownProps {
   label: string;
   placeholder: string;
@@ -294,8 +280,7 @@ function Dropdown({
   error,
   disabled,
 }: DropdownProps) {
-  const selected = options.find((option) => option.value === value);
-
+  const selected = options.find((o) => o.value === value);
   return (
     <div className="input-root">
       <span className="input-label">
@@ -316,20 +301,11 @@ function Dropdown({
         >
           {({ open }: { open: boolean }) => (
             <>
-              <span
-                className={clsx(
-                  "truncate",
-                  !selected && "dark:text-dark-300 text-gray-400",
-                )}
-              >
+              <span className={clsx("truncate", !selected && "dark:text-dark-300 text-gray-400")}>
                 {selected?.label ?? placeholder}
               </span>
               <ChevronDownIcon
-                className={clsx(
-                  "size-4 shrink-0 transition-transform",
-                  open && "rotate-180",
-                )}
-                aria-hidden="true"
+                className={clsx("size-4 shrink-0 transition-transform", open && "rotate-180")}
               />
             </>
           )}
@@ -352,10 +328,8 @@ function Dropdown({
                     onClick={() => onChange(option.value)}
                     className={clsx(
                       "flex min-h-9 w-full items-center px-3 py-1.5 text-start tracking-wide outline-hidden transition-colors",
-                      focus &&
-                        "dark:bg-dark-600 dark:text-dark-100 bg-gray-100 text-gray-800",
-                      option.value === value &&
-                        "text-primary-600 dark:text-primary-400",
+                      focus && "dark:bg-dark-600 dark:text-dark-100 bg-gray-100 text-gray-800",
+                      option.value === value && "text-primary-600 dark:text-primary-400",
                     )}
                   >
                     <span>{option.label}</span>
@@ -367,17 +341,11 @@ function Dropdown({
         </Transition>
       </Menu>
       {error && (
-        <span className="text-error dark:text-error-light mt-1 block text-xs">
-          {error}
-        </span>
+        <span className="text-error dark:text-error-light mt-1 block text-xs">{error}</span>
       )}
     </div>
   );
 }
-
-// ----------------------------------------------------------------------
-// Dropzone
-// ----------------------------------------------------------------------
 
 interface DocumentDropzoneProps {
   label: ReactNode;
@@ -407,7 +375,6 @@ function DocumentDropzone({
     onDropAccepted: (files: File[]) => onSelect(files[0]),
     onDropRejected: (rejections: FileRejection[]) => {
       const code = rejections[0]?.errors[0]?.code;
-
       if (code === "file-too-large") onReject("File must be 5 MB or smaller");
       else if (code === "too-many-files") onReject("Select only one file");
       else onReject(`Only ${formats} files are allowed`);
@@ -444,15 +411,10 @@ function DocumentDropzone({
           <span> or drop your files here</span>
         </span>
       </Button>
-
       <input hidden type="file" {...getInputProps()} />
-
       {error && (
-        <span className="text-error dark:text-error-light mt-1 block text-xs">
-          {error}
-        </span>
+        <span className="text-error dark:text-error-light mt-1 block text-xs">{error}</span>
       )}
-
       {file && (
         <div className="mt-4">
           <FileItem handleRemove={onRemove} file={file} />
@@ -469,9 +431,10 @@ function DocumentDropzone({
 export default function CreateSellerPage() {
   const navigate = useNavigate();
   const { setDirty, requestNavigation } = useUnsavedChanges();
+  const companyId = getCompanyId();
 
   const [step, setStep] = useState(0);
-  const [companyCode] = useState(getNextSellerCode);
+  const [companyCode, setCompanyCode] = useState("");
   const [files, setFiles] = useState<DocumentFiles>({});
   const [fileErrors, setFileErrors] = useState<DocumentErrors>({});
   const [showPassword, setShowPassword] = useState(false);
@@ -485,6 +448,7 @@ export default function CreateSellerPage() {
     trigger,
     setValue,
     clearErrors,
+    watch,
     formState: { errors, isDirty },
   } = useForm<FormValues>({
     resolver: yupResolver(schema),
@@ -495,6 +459,30 @@ export default function CreateSellerPage() {
   const country = useWatch({ control, name: "country" });
   const state = useWatch({ control, name: "state" });
   const city = useWatch({ control, name: "city" });
+  const companyName = watch("companyName");
+
+  // ----- Company code preview (debounced) -----
+  useEffect(() => {
+    if (!companyName || companyName.trim().length < 3 || !companyId) {
+      setCompanyCode("");
+      return;
+    }
+    const t = setTimeout(async () => {
+      try {
+        const res = await Get(
+          "master/seller/preview-code",
+          { companyId, companyName: companyName.trim() },
+          false,
+        );
+        if (res.data?.success) {
+          setCompanyCode(res.data.data?.sellerCode || "");
+        }
+      } catch {
+        // silent — preview only
+      }
+    }, 400);
+    return () => clearTimeout(t);
+  }, [companyName, companyId]);
 
   const countryOptions = useMemo(
     () =>
@@ -516,23 +504,15 @@ export default function CreateSellerPage() {
 
   const cityOptions = useMemo(() => {
     if (!state || stateOptions.length === 0) return [];
-
-    const names = City.getCitiesOfState(country, state).map((item) => item.name);
-
-    return Array.from(new Set(names)).map((name) => ({
-      value: name,
-      label: name,
-    }));
+    const names = City.getCitiesOfState(country, state).map((i) => i.name);
+    return Array.from(new Set(names)).map((name) => ({ value: name, label: name }));
   }, [country, state, stateOptions]);
 
   const hasChanges = isDirty || Object.keys(files).length > 0;
 
   useEffect(() => {
     setDirty(hasChanges);
-
-    return () => {
-      setDirty(false);
-    };
+    return () => setDirty(false);
   }, [hasChanges, setDirty]);
 
   const selectValue = (
@@ -544,13 +524,13 @@ export default function CreateSellerPage() {
   };
 
   const selectFile = (key: DocumentKey, file: File) => {
-    setFiles((previous) => ({ ...previous, [key]: file }));
-    setFileErrors((previous) => ({ ...previous, [key]: undefined }));
+    setFiles((prev) => ({ ...prev, [key]: file }));
+    setFileErrors((prev) => ({ ...prev, [key]: undefined }));
   };
 
   const removeFile = (key: DocumentKey) => {
-    setFiles((previous) => {
-      const updated = { ...previous };
+    setFiles((prev) => {
+      const updated = { ...prev };
       delete updated[key];
       return updated;
     });
@@ -558,52 +538,89 @@ export default function CreateSellerPage() {
 
   const validateDocuments = () => {
     const nextErrors: DocumentErrors = {};
-
     DOCUMENTS.forEach((item) => {
       if (item.required && !files[item.key]) {
         nextErrors[item.key] = `${item.label} is required`;
       }
     });
-
     setFileErrors(nextErrors);
-
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleValidSubmit = (values: FormValues) => {
+  // ----- MAIN SUBMIT -----
+  const handleValidSubmit = async (values: FormValues) => {
+    if (!companyId) {
+      toasterrormsg("Company ID missing. Please login again.");
+      return;
+    }
+
     if (!validateDocuments()) {
       setStep(DOCUMENT_STEP);
       return;
     }
 
-    // Passwords and documents are not passed to the temporary store
-    const seller = addSeller({
-      companyName: values.companyName,
-      companyType: values.companyType as CompanyType,
-      contactPersonName: values.contactName,
-      mobileNo: values.contactMobile,
-      city: values.city,
-    });
+    try {
+      const fd = new FormData();
 
-    toast.success(
-      `Demo entry ${seller.companyCode} added. It is not saved permanently.`,
-    );
+      // Fields
+      fd.append("companyId", String(companyId));
+      fd.append("companyName", values.companyName.trim());
+      fd.append("companyType", values.companyType);
+      fd.append("cinNumber", values.cinNumber || "");
+      fd.append("panNumber", values.panNumber.toUpperCase());
+      fd.append("gstNumber", values.gstNumber || "");
+      fd.append("companyEmail", values.companyEmail);
+      fd.append("companyMobile", values.companyMobile);
+      fd.append("website", values.website || "");
 
-    setDirty(false);
-    navigate("/seller/list");
+      fd.append("contactName", values.contactName);
+      fd.append("designation", values.designation);
+      fd.append("contactMobile", values.contactMobile);
+      fd.append("contactEmail", values.contactEmail);
+      fd.append("alternateMobile", values.alternateMobile || "");
+
+      fd.append("address", values.address);
+      fd.append("country", values.country);
+      fd.append("state", values.state);
+      fd.append("city", values.city);
+      fd.append("pinCode", values.pinCode);
+
+      fd.append("loginEmail", values.loginEmail);
+      fd.append("password", values.password);
+      fd.append("confirmPassword", values.confirmPassword);
+
+      // Files (only those selected)
+      (Object.keys(files) as DocumentKey[]).forEach((key) => {
+        const f = files[key];
+        if (f) fd.append(key, f);
+      });
+
+      const res = await Post("master/seller/create", fd, true);
+
+      if (res.data?.success) {
+        toastsuccessmsg(res.data?.message || "Seller created successfully.");
+        setDirty(false);
+        navigate("/master/seller/list");
+      } else {
+        toasterrormsg(res.data?.message || "Failed to create seller.");
+      }
+    } catch (err: any) {
+      toasterrormsg(
+        err?.response?.data?.message ||
+          "Something went wrong while creating the seller.",
+      );
+    }
   };
 
   const handleInvalidSubmit = (formErrors: FieldErrors<FormValues>) => {
     const errorStep = STEPS.findIndex((item) =>
       item.fields.some((field) => formErrors[field]),
     );
-
     if (errorStep >= 0) setStep(errorStep);
   };
 
   const handleFormSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-
     if (isChecking) return;
     setIsChecking(true);
 
@@ -631,7 +648,7 @@ export default function CreateSellerPage() {
           <Button
             variant="outlined"
             className="w-full sm:w-auto"
-            onClick={() => requestNavigation(() => navigate("/seller/list"))}
+            onClick={() => requestNavigation(() => navigate("/master/seller/list"))}
           >
             Seller List
           </Button>
@@ -642,7 +659,6 @@ export default function CreateSellerPage() {
           <ol className="flex justify-between gap-2 lg:col-span-3 lg:flex-col lg:justify-start lg:gap-6">
             {STEPS.map((item, index) => {
               const StepIcon = index < step ? CheckIcon : item.icon;
-
               return (
                 <li key={item.title} className="flex items-center gap-4">
                   <span
@@ -701,19 +717,20 @@ export default function CreateSellerPage() {
                   />
                   <Input
                     label="Company Code"
-                    value={companyCode}
-                    description="Temporary auto code"
+                    value={companyCode || "Auto-generated on save"}
+                    description="Preview based on company name and current FY"
                     readOnly
                   />
                   <Dropdown
                     label="Company Type"
                     placeholder="Select Company Type"
-                    options={COMPANY_TYPES.map((type) => ({
-                      value: type,
-                      label: type,
-                    }))}
+                    options={[
+                      { value: "Bank", label: "Bank" },
+                      { value: "NBFC", label: "NBFC" },
+                      { value: "Financial Institution", label: "Financial Institution" },
+                    ]}
                     value={companyType}
-                    onChange={(value) => selectValue("companyType", value)}
+                    onChange={(v) => selectValue("companyType", v)}
                     error={errors.companyType?.message}
                   />
                   <Input
@@ -821,9 +838,9 @@ export default function CreateSellerPage() {
                     placeholder="Select Country"
                     options={countryOptions}
                     value={country}
-                    onChange={(value) => {
-                      if (value === country) return;
-                      selectValue("country", value);
+                    onChange={(v) => {
+                      if (v === country) return;
+                      selectValue("country", v);
                       selectValue("state", "");
                       selectValue("city", "");
                     }}
@@ -835,9 +852,9 @@ export default function CreateSellerPage() {
                       placeholder="Select State"
                       options={stateOptions}
                       value={state}
-                      onChange={(value) => {
-                        if (value === state) return;
-                        selectValue("state", value);
+                      onChange={(v) => {
+                        if (v === state) return;
+                        selectValue("state", v);
                         selectValue("city", "");
                       }}
                       error={errors.state?.message}
@@ -851,8 +868,7 @@ export default function CreateSellerPage() {
                       error={errors.state?.message}
                     />
                   )}
-                  {stateOptions.length === 0 ||
-                  (state && cityOptions.length === 0) ? (
+                  {stateOptions.length === 0 || (state && cityOptions.length === 0) ? (
                     <Input
                       key="city-input"
                       label={<RequiredLabel text="City" />}
@@ -867,7 +883,7 @@ export default function CreateSellerPage() {
                       options={cityOptions}
                       value={city}
                       disabled={!state}
-                      onChange={(value) => selectValue("city", value)}
+                      onChange={(v) => selectValue("city", v)}
                       error={errors.city?.message}
                     />
                   )}
@@ -885,28 +901,18 @@ export default function CreateSellerPage() {
                 <div key="documents" className="grid grid-cols-1 gap-6 md:grid-cols-2">
                   {DOCUMENTS.map((item) => {
                     const isLogo = item.key === "companyLogo";
-
                     return (
                       <DocumentDropzone
                         key={item.key}
-                        label={
-                          item.required ? (
-                            <RequiredLabel text={item.label} />
-                          ) : (
-                            item.label
-                          )
-                        }
+                        label={item.required ? <RequiredLabel text={item.label} /> : item.label}
                         accept={isLogo ? IMAGE_TYPES : DOCUMENT_TYPES}
                         formats={isLogo ? "PNG, JPG" : "PDF, PNG, JPG"}
                         file={files[item.key]}
                         error={fileErrors[item.key]}
-                        onSelect={(file) => selectFile(item.key, file)}
+                        onSelect={(f) => selectFile(item.key, f)}
                         onRemove={() => removeFile(item.key)}
-                        onReject={(message) =>
-                          setFileErrors((previous) => ({
-                            ...previous,
-                            [item.key]: message,
-                          }))
+                        onReject={(m) =>
+                          setFileErrors((prev) => ({ ...prev, [item.key]: m }))
                         }
                       />
                     );
@@ -935,7 +941,7 @@ export default function CreateSellerPage() {
                       <button
                         type="button"
                         aria-label={showPassword ? "Hide password" : "Show password"}
-                        onClick={() => setShowPassword((value) => !value)}
+                        onClick={() => setShowPassword((v) => !v)}
                       >
                         {showPassword ? (
                           <EyeSlashIcon className="size-4.5" />
@@ -955,10 +961,8 @@ export default function CreateSellerPage() {
                     suffix={
                       <button
                         type="button"
-                        aria-label={
-                          showConfirmPassword ? "Hide password" : "Show password"
-                        }
-                        onClick={() => setShowConfirmPassword((value) => !value)}
+                        aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+                        onClick={() => setShowConfirmPassword((v) => !v)}
                       >
                         {showConfirmPassword ? (
                           <EyeSlashIcon className="size-4.5" />
@@ -976,7 +980,7 @@ export default function CreateSellerPage() {
                   <Button
                     className="sm:min-w-28"
                     onClick={() =>
-                      requestNavigation(() => navigate("/seller/list"))
+                      requestNavigation(() => navigate("/master/seller/list"))
                     }
                   >
                     Cancel
@@ -986,12 +990,7 @@ export default function CreateSellerPage() {
                     Back
                   </Button>
                 )}
-                <Button
-                  type="submit"
-                  color="primary"
-                  className="sm:min-w-28"
-                  disabled={isChecking}
-                >
+                <Button type="submit" color="primary" className="sm:min-w-28" disabled={isChecking}>
                   {step === STEPS.length - 1 ? "Create Seller" : "Next"}
                 </Button>
               </div>

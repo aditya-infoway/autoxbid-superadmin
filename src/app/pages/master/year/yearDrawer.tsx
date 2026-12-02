@@ -169,7 +169,7 @@ export function YearDrawer({
                         categories.find((item) => item.id === value) || null
                       }
                       onChange={(item: any) => {
-                        onChange(item.id);
+                        onChange(item?.id ?? "");
                         setValue("brandId", "");
                         setValue("modelId", "");
                       }}
@@ -198,13 +198,15 @@ export function YearDrawer({
                         brandOptions.find((item) => item.id === value) || null
                       }
                       onChange={(item: any) => {
-                        onChange(item.id);
+                        onChange(item?.id ?? "");
                         setValue("modelId", ""); // brand badle to model reset
                       }}
                       displayField="label"
                       searchFields={["label"]}
                       placeholder={
-                        selectedCategory ? "Select brand" : "Select category first"
+                        selectedCategory
+                          ? "Select brand"
+                          : "Select category first"
                       }
                       error={errors.brandId?.message}
                     />
@@ -227,7 +229,7 @@ export function YearDrawer({
                       value={
                         modelOptions.find((item) => item.id === value) || null
                       }
-                      onChange={(item: any) => onChange(item.id)}
+                     onChange={(item: any) => onChange(item?.id ?? "")}
                       displayField="label"
                       searchFields={["label"]}
                       placeholder={

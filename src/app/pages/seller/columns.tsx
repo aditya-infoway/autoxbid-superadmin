@@ -4,94 +4,116 @@ import {
   SelectCell,
   SelectHeader,
 } from "@/components/shared/table/SelectCheckbox";
-import { TextCell } from "@/app/pages/master/shared/tableCells";
-import type { ExportColumn } from "@/app/pages/master/shared/export";
 
-import { createDeleteActions, StatusToggle } from "./tableParts";
-import type { Seller } from "./sellerStore";
+import { createRowActions } from "./shared/createRowActions";
+import { TextCell } from "./shared/tableCells";
+import { Badge } from "@/components/ui";
+import { Seller } from "./data";
 
-const RowActions = createDeleteActions<Seller>("seller");
+const RowActions = createRowActions<Seller>("seller");
 
-const formatDate = (value?: string) =>
-  value ? new Date(value).toLocaleDateString() : "—";
-
-export const columns: ColumnDef<Seller>[] = [
-  {
-    id: "select",
-    header: SelectHeader,
-    cell: SelectCell,
-    enableSorting: false,
-  },
-  {
-    id: "companyName",
-    accessorKey: "companyName",
-    header: "Company Name",
-    cell: TextCell,
-  },
-  {
-    id: "companyCode",
-    accessorKey: "companyCode",
-    header: "Company Code",
-    cell: TextCell,
-  },
-  {
-    id: "companyType",
-    accessorKey: "companyType",
-    header: "Company Type",
-    cell: TextCell,
-  },
-  {
-    id: "contactPersonName",
-    accessorKey: "contactPersonName",
-    header: "Contact Person",
-    cell: TextCell,
-  },
-  {
-    id: "createdAt",
-    accessorKey: "createdAt",
-    header: "Created On",
-    cell: (info) => formatDate(info.getValue<string>()),
-  },
-  {
-    id: "status",
-    accessorKey: "status",
-    header: "Status",
-    cell: ({ row, table }) => {
-      const meta = table.options.meta as
-        | { toggleStatus?: (seller: Seller) => void }
-        | undefined;
-
-      return (
-        <StatusToggle
-          active={row.original.status === "active"}
-          onToggle={() => meta?.toggleStatus?.(row.original)}
-        />
-      );
+export function createColumns(): ColumnDef<Seller>[] {
+  return [
+    {
+      id: "select",
+      header: SelectHeader,
+      cell: SelectCell,
+      enableSorting: false,
     },
-  },
-  {
-    id: "actions",
-    header: "Actions",
-    cell: RowActions,
-    enableSorting: false,
-  },
-];
+    {
+      id: "sellerCode",
+      accessorKey: "sellerCode",
+      header: "Company Code",
+      cell: ({ row }) => (
+        <span className="font-medium">{row.original.sellerCode}</span>
+      ),
+    },
+    {
+      id: "companyName",
+      accessorKey: "companyName",
+      header: "Company Name",
+      cell: TextCell,
+    },
+    {
+      id: "companyType",
+      accessorKey: "companyType",
+      header: "Company Type",
+      cell: ({ row }) => (
+        <Badge color="primary" variant="soft">
+          {row.original.companyType}
+        </Badge>
+      ),
+    },
+    {
+      id: "contactName",
+      accessorKey: "contactName",
+      header: "Contact Person",
+      cell: TextCell,
+    },
+    {
+      id: "contactMobile",
+      accessorKey: "contactMobile",
+      header: "Mobile No.",
+      cell: TextCell,
+    },
+    {
+      id: "city",
+      accessorKey: "city",
+      header: "City",
+      cell: TextCell,
+    },
+    {
+      id: "status",
+      accessorKey: "status",
+      header: "Status",
+      cell: ({ row, table }) => {
+        const isActive = row.original.status === "active";
+        const meta = table.options.meta as
+          | { toggleStatus?: (seller: Seller) => void }
+          | undefined;
 
-export const exportColumns: ExportColumn<Seller>[] = [
-  { key: "companyName", header: "Company Name" },
-  { key: "companyCode", header: "Company Code" },
-  { key: "companyType", header: "Company Type" },
-  { key: "contactPersonName", header: "Contact Person" },
-  { key: "mobileNo", header: "Mobile No." },
-  { key: "city", header: "City" },
+        return (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isActive}
+              onClick={() => meta?.toggleStatus?.(row.original)}
+              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                isActive
+                  ? "bg-primary-600 dark:bg-primary-500"
+                  : "dark:bg-dark-400 bg-gray-400"
+              }`}
+            >
+              <span
+                className={`inline-block size-4.5 transform rounded-full bg-white transition-transform ${
+                  isActive ? "translate-x-6" : "translate-x-0.5"
+                }`}
+              />
+            </button>
+          </div>
+        );
+      },
+    },
+    {
+      id: "actions",
+      header: "Actions",
+      cell: RowActions,
+      enableSorting: false,
+    },
+  ];
+}
+
+export const exportColumns = [
+  { key: "sellerCode" as const, header: "Company Code" },
+  { key: "companyName" as const, header: "Company Name" },
+  { key: "companyType" as const, header: "Company Type" },
+  { key: "contactName" as const, header: "Contact Person" },
+  { key: "contactMobile" as const, header: "Mobile No." },
+  { key: "city" as const, header: "City" },
   {
-    key: "createdAt",
-    header: "Created On",
-    format: (value) => formatDate(value as string),
-  },
-  {
-    key: "status",
+    key: "status" as const,
     header: "Status",
-    format: (value) => (value === "active" ? "Active" : "Inactive"),
+    format: (value: unknown) => (value === "active" ? "Active" : "Inactive"),
   },
 ];
