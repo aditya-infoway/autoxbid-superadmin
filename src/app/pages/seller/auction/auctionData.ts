@@ -208,3 +208,31 @@ export function removeAuction(id: string) {
 export function useAuctions() {
   return useSyncExternalStore(subscribe, getSnapshot);
 }
+
+export interface Auction {
+  id: string; // Maps to auctionId
+  auctionNo: string;
+  company: string;
+  vehicle: string;
+  registrationNo: string;
+  year: string;
+  fuelType: string;
+  startingBid: string;
+  startAt: string;
+  status: AuctionStatus;
+  createdAt: string;
+}
+
+export const mapApiAuctionToAuction = (item: any): Auction => ({
+  id: String(item.auctionId ?? ""),
+  auctionNo: String(item.auctionNo ?? ""),
+  company: String(item.companyName ?? item.sellerId ?? "-"), // Use sellerId or join company name
+  vehicle: `${item.brand || ""} ${item.model || ""}`.trim() || "-",
+  registrationNo: String(item.registrationNo ?? "-"),
+  year: String(item.year ?? "-"),
+  fuelType: String(item.fuelType ?? "-"),
+  startingBid: String(item.startingBid ?? "-"),
+  startAt: String(item.auctionStart ?? "-"),
+  status: (item.status as AuctionStatus) || "draft",
+  createdAt: String(item.created ?? ""),
+});

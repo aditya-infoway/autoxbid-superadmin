@@ -20,11 +20,30 @@ const STATUS_COLORS: Record<AuctionStatus, "neutral" | "info" | "success"> = {
   live: "success",
 };
 
-const formatDate = (value?: string) =>
-  value ? new Date(value).toLocaleDateString() : "-";
-
 const formatAmount = (value?: string) =>
   value && value !== "-" ? `Rs ${value}` : "-";
+
+const formatDate = (value?: string) => {
+  if (!value) return "-";
+  const d = new Date(value);
+  if (isNaN(d.getTime())) return value; // fallback if it's not a valid date
+  const day = String(d.getDate()).padStart(2, "0");
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const year = d.getFullYear();
+  return `${day}-${month}-${year}`;
+};
+
+const formatDateTime = (value?: string) => {
+  if (!value) return "-";
+  const d = new Date(value);
+  if (isNaN(d.getTime())) return value;
+  const day = String(d.getDate()).padStart(2, "0");
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const year = d.getFullYear();
+  const hours = String(d.getHours()).padStart(2, "0");
+  const mins = String(d.getMinutes()).padStart(2, "0");
+  return `${day}-${month}-${year} ${hours}:${mins}`;
+};
 
 export const columns: ColumnDef<Auction>[] = [
   {
@@ -67,7 +86,7 @@ export const columns: ColumnDef<Auction>[] = [
     id: "startAt",
     accessorKey: "startAt",
     header: "Auction Start",
-    cell: (info) => info.getValue<string>() || "-",
+    cell: (info) => formatDateTime(info.getValue<string>()),
   },
   {
     id: "createdAt",
@@ -109,7 +128,7 @@ export const exportColumns: ExportColumn<Auction>[] = [
   {
     key: "createdAt",
     header: "Created On",
-    format: (value) => formatDate(value as string),
+    format: (value) => formatDateTime(value as string),
   },
   {
     key: "status",
