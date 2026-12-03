@@ -1,7 +1,7 @@
 // Import Dependencies
 import { Fragment, useEffect, useMemo, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { useForm, useWatch } from "react-hook-form";
 import type { FieldErrors } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
@@ -36,7 +36,14 @@ import { Page } from "@/components/shared/Page";
 import { Button, Card, Input, Textarea } from "@/components/ui";
 import { FileItem } from "@/components/shared/form/FileItem";
 import { useUnsavedChanges } from "@/app/contexts/unsavedChanges/context";
-import { Post, Get, toasterrormsg, toastsuccessmsg } from "@/ApiHelper";
+import {
+  Post,
+  Get,
+  Put,
+  getImageUrl,
+  toasterrormsg,
+  toastsuccessmsg,
+} from "@/ApiHelper";
 import { getCompanyId } from "./shared/company";
 
 // ----------------------------------------------------------------------
@@ -238,7 +245,11 @@ const DOCUMENT_TYPES: Accept = {
 const DOCUMENTS = [
   { key: "panCard", label: "Company PAN Card", required: true },
   { key: "gstCertificate", label: "GST Certificate", required: false },
-  { key: "incorporation", label: "Certificate of Incorporation", required: false },
+  {
+    key: "incorporation",
+    label: "Certificate of Incorporation",
+    required: false,
+  },
   { key: "rbiCertificate", label: "RBI Certificate", required: false },
   { key: "authorizationLetter", label: "Authorization Letter", required: true },
   { key: "companyLogo", label: "Company Logo", required: false },
@@ -301,11 +312,19 @@ function Dropdown({
         >
           {({ open }: { open: boolean }) => (
             <>
-              <span className={clsx("truncate", !selected && "dark:text-dark-300 text-gray-400")}>
+              <span
+                className={clsx(
+                  "truncate",
+                  !selected && "dark:text-dark-300 text-gray-400",
+                )}
+              >
                 {selected?.label ?? placeholder}
               </span>
               <ChevronDownIcon
-                className={clsx("size-4 shrink-0 transition-transform", open && "rotate-180")}
+                className={clsx(
+                  "size-4 shrink-0 transition-transform",
+                  open && "rotate-180",
+                )}
               />
             </>
           )}
@@ -328,8 +347,10 @@ function Dropdown({
                     onClick={() => onChange(option.value)}
                     className={clsx(
                       "flex min-h-9 w-full items-center px-3 py-1.5 text-start tracking-wide outline-hidden transition-colors",
-                      focus && "dark:bg-dark-600 dark:text-dark-100 bg-gray-100 text-gray-800",
-                      option.value === value && "text-primary-600 dark:text-primary-400",
+                      focus &&
+                        "dark:bg-dark-600 dark:text-dark-100 bg-gray-100 text-gray-800",
+                      option.value === value &&
+                        "text-primary-600 dark:text-primary-400",
                     )}
                   >
                     <span>{option.label}</span>
@@ -341,7 +362,9 @@ function Dropdown({
         </Transition>
       </Menu>
       {error && (
-        <span className="text-error dark:text-error-light mt-1 block text-xs">{error}</span>
+        <span className="text-error dark:text-error-light mt-1 block text-xs">
+          {error}
+        </span>
       )}
     </div>
   );
@@ -353,6 +376,7 @@ interface DocumentDropzoneProps {
   formats: string;
   file?: File;
   error?: string;
+  existingPath?: string | null;
   onSelect: (file: File) => void;
   onRemove: () => void;
   onReject: (message: string) => void;
@@ -364,6 +388,7 @@ function DocumentDropzone({
   formats,
   file,
   error,
+  existingPath,
   onSelect,
   onRemove,
   onReject,
@@ -413,8 +438,26 @@ function DocumentDropzone({
       </Button>
       <input hidden type="file" {...getInputProps()} />
       {error && (
-        <span className="text-error dark:text-error-light mt-1 block text-xs">{error}</span>
+        <span className="text-error dark:text-error-light mt-1 block text-xs">
+          {error}
+        </span>
       )}
+      {!file && existingPath && (
+        <div className="dark:border-dark-500 mt-3 flex items-center justify-between gap-3 rounded-md border border-gray-200 px-3 py-2 text-sm">
+          <span className="dark:text-dark-200 truncate text-gray-600">
+            Currently attached
+          </span>
+          <a
+            href={getImageUrl(existingPath, "seller")}
+            target="_blank"
+            rel="noreferrer"
+            className="text-primary-600 dark:text-primary-400 underline"
+          >
+            View
+          </a>
+        </div>
+      )}
+
       {file && (
         <div className="mt-4">
           <FileItem handleRemove={onRemove} file={file} />
@@ -430,6 +473,10 @@ function DocumentDropzone({
 
 export default function CreateSellerPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const sellerIdParam = searchParams.get("sellerId");
+  const isEdit = Boolean(sellerIdParam);
+  const sellerId = sellerIdParam ? Number(sellerIdParam) : null;
   const { setDirty, requestNavigation } = useUnsavedChanges();
   const companyId = getCompanyId();
 
@@ -440,6 +487,37 @@ export default function CreateSellerPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isChecking, setIsChecking] = useState(false);
+  const [existingDocs, setExistingDocs] = useState<
+    Partial<Record<DocumentKey, string>>
+  >({});
+  const [loadingSeller, setLoadingSeller] = useState(false);
+
+  const editSchema = useMemo<yup.ObjectSchema<FormValues>>(
+    () =>
+      yup.object({
+        ...schema.fields,
+        password: yup
+          .string()
+          .defined()
+          .test(
+            "pwd-optional",
+            "Password must be at least 8 characters",
+            (v) => {
+              if (!v) return true; // blank = don't change
+              return v.length >= 8;
+            },
+          ),
+        confirmPassword: yup
+          .string()
+          .defined()
+          .test("pwd-match", "Passwords do not match", function (v) {
+            const pwd = String(this.parent.password ?? "");
+            if (!pwd && !v) return true; // both blank = ok
+            return v === pwd;
+          }),
+      }) as yup.ObjectSchema<FormValues>,
+    [],
+  );
 
   const {
     register,
@@ -449,9 +527,10 @@ export default function CreateSellerPage() {
     setValue,
     clearErrors,
     watch,
+    reset,
     formState: { errors, isDirty },
   } = useForm<FormValues>({
-    resolver: yupResolver(schema),
+    resolver: yupResolver(isEdit ? editSchema : schema),
     defaultValues: DEFAULT_VALUES,
   });
 
@@ -505,7 +584,10 @@ export default function CreateSellerPage() {
   const cityOptions = useMemo(() => {
     if (!state || stateOptions.length === 0) return [];
     const names = City.getCitiesOfState(country, state).map((i) => i.name);
-    return Array.from(new Set(names)).map((name) => ({ value: name, label: name }));
+    return Array.from(new Set(names)).map((name) => ({
+      value: name,
+      label: name,
+    }));
   }, [country, state, stateOptions]);
 
   const hasChanges = isDirty || Object.keys(files).length > 0;
@@ -536,10 +618,88 @@ export default function CreateSellerPage() {
     });
   };
 
+  // Guard the company-code preview
+  useEffect(() => {
+    if (isEdit) return; // ← add this line at top
+    if (!companyName || companyName.trim().length < 3 || !companyId) {
+      setCompanyCode("");
+      return;
+    }
+    // ... existing debounce code
+  }, [companyName, companyId, isEdit]);
+
+  // NEW: load seller when editing
+  useEffect(() => {
+    if (!isEdit || !sellerId || !companyId) return;
+
+    setLoadingSeller(true);
+    (async () => {
+      try {
+        const res = await Get(
+          `master/seller/${sellerId}`,
+          { companyId },
+          false,
+        );
+        if (!res.data?.success || !res.data.data) {
+          toasterrormsg(res.data?.message || "Failed to load seller.");
+          navigate("/seller/list");
+          return;
+        }
+        const d = res.data.data;
+
+        reset({
+          companyName: d.companyName ?? "",
+          companyType: d.companyType ?? "",
+          cinNumber: d.cinNumber ?? "",
+          panNumber: d.panNumber ?? "",
+          gstNumber: d.gstNumber ?? "",
+          companyEmail: d.companyEmail ?? "",
+          companyMobile: d.companyMobile ?? "",
+          website: d.website ?? "",
+          contactName: d.contactName ?? "",
+          designation: d.designation ?? "",
+          contactMobile: d.contactMobile ?? "",
+          contactEmail: d.contactEmail ?? "",
+          alternateMobile: d.alternateMobile ?? "",
+          address: d.address ?? "",
+          country: d.country ?? "IN",
+          state: d.state ?? "",
+          city: d.city ?? "",
+          pinCode: d.pinCode ?? "",
+          loginEmail: d.loginEmail ?? "",
+          password: "",
+          confirmPassword: "",
+        });
+
+        // Pre-attach already uploaded documents
+        const docs: Partial<Record<DocumentKey, string>> = {};
+        (
+          [
+            "panCard",
+            "gstCertificate",
+            "incorporation",
+            "rbiCertificate",
+            "authorizationLetter",
+            "companyLogo",
+            "otherDocument",
+          ] as DocumentKey[]
+        ).forEach((k) => {
+          if (d[k]) docs[k] = d[k] as string;
+        });
+        setExistingDocs(docs);
+        setCompanyCode(d.sellerCode ?? "");
+      } catch {
+        toasterrormsg("Something went wrong while loading the seller.");
+      } finally {
+        setLoadingSeller(false);
+      }
+    })();
+  }, [isEdit, sellerId, companyId, reset, navigate]);
+
   const validateDocuments = () => {
     const nextErrors: DocumentErrors = {};
     DOCUMENTS.forEach((item) => {
-      if (item.required && !files[item.key]) {
+      if (item.required && !files[item.key] && !existingDocs[item.key]) {
         nextErrors[item.key] = `${item.label} is required`;
       }
     });
@@ -595,19 +755,42 @@ export default function CreateSellerPage() {
         if (f) fd.append(key, f);
       });
 
-      const res = await Post("master/seller/create", fd, true);
+      // (remove the confirmPassword from create too — backend no longer needs it in body,
+      //  but harmless to keep for create; for edit it's read separately)
+      if (!isEdit) {
+        fd.append("password", values.password);
+        fd.append("confirmPassword", values.confirmPassword);
+      } else {
+        // send only if user typed something
+        if (values.password) {
+          fd.append("password", values.password);
+          fd.append("confirmPassword", values.confirmPassword);
+        }
+        if (sellerId) fd.append("sellerId", String(sellerId));
+      }
+
+      const res = isEdit
+        ? await Put("master/seller/update", fd, true)
+        : await Post("master/seller/create", fd, true);
 
       if (res.data?.success) {
-        toastsuccessmsg(res.data?.message || "Seller created successfully.");
+        toastsuccessmsg(
+          res.data?.message || (isEdit ? "Seller updated." : "Seller created."),
+        );
         setDirty(false);
-        navigate("/master/seller/list");
+        navigate("/seller/list");
       } else {
-        toasterrormsg(res.data?.message || "Failed to create seller.");
+        toasterrormsg(
+          res.data?.message ||
+            (isEdit ? "Failed to update seller." : "Failed to create seller."),
+        );
       }
     } catch (err: any) {
       toasterrormsg(
         err?.response?.data?.message ||
-          "Something went wrong while creating the seller.",
+          (isEdit
+            ? "Something went wrong while updating the seller."
+            : "Something went wrong while creating the seller."),
       );
     }
   };
@@ -638,17 +821,27 @@ export default function CreateSellerPage() {
 
   const CurrentIcon = STEPS[step].icon;
 
+  if (isEdit && loadingSeller) {
+    return (
+      <Page title="Edit Seller">
+        <div className="dark:text-dark-300 p-10 text-center text-sm text-gray-500">
+          Loading seller details…
+        </div>
+      </Page>
+    );
+  }
+
   return (
-    <Page title="Create Seller">
+    <Page title={isEdit ? "Edit Seller" : "Create Seller"}>
       <div className="transition-content w-full px-(--margin-x) pb-8">
         <div className="flex flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between lg:py-6">
           <h2 className="dark:text-dark-50 text-xl font-medium text-gray-800 lg:text-2xl">
-            Create Seller
+            {isEdit ? "Edit Seller" : "Create Seller"}
           </h2>
           <Button
             variant="outlined"
             className="w-full sm:w-auto"
-            onClick={() => requestNavigation(() => navigate("/master/seller/list"))}
+            onClick={() => requestNavigation(() => navigate("/seller/list"))}
           >
             Seller List
           </Button>
@@ -708,7 +901,10 @@ export default function CreateSellerPage() {
 
             <form noValidate onSubmit={handleFormSubmit} className="p-4 sm:p-5">
               {step === 0 && (
-                <div key="company" className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div
+                  key="company"
+                  className="grid grid-cols-1 gap-4 md:grid-cols-2"
+                >
                   <Input
                     label={<RequiredLabel text="Company Name" />}
                     placeholder="Enter Company Name"
@@ -727,7 +923,10 @@ export default function CreateSellerPage() {
                     options={[
                       { value: "Bank", label: "Bank" },
                       { value: "NBFC", label: "NBFC" },
-                      { value: "Financial Institution", label: "Financial Institution" },
+                      {
+                        value: "Financial Institution",
+                        label: "Financial Institution",
+                      },
                     ]}
                     value={companyType}
                     onChange={(v) => selectValue("companyType", v)}
@@ -781,7 +980,10 @@ export default function CreateSellerPage() {
               )}
 
               {step === 1 && (
-                <div key="contact" className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div
+                  key="contact"
+                  className="grid grid-cols-1 gap-4 md:grid-cols-2"
+                >
                   <Input
                     label={<RequiredLabel text="Contact Person Name" />}
                     placeholder="Enter Contact Person Name"
@@ -823,7 +1025,10 @@ export default function CreateSellerPage() {
               )}
 
               {step === 2 && (
-                <div key="address" className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div
+                  key="address"
+                  className="grid grid-cols-1 gap-4 md:grid-cols-2"
+                >
                   <div className="md:col-span-2">
                     <Textarea
                       label={<RequiredLabel text="Address" />}
@@ -868,7 +1073,8 @@ export default function CreateSellerPage() {
                       error={errors.state?.message}
                     />
                   )}
-                  {stateOptions.length === 0 || (state && cityOptions.length === 0) ? (
+                  {stateOptions.length === 0 ||
+                  (state && cityOptions.length === 0) ? (
                     <Input
                       key="city-input"
                       label={<RequiredLabel text="City" />}
@@ -898,17 +1104,27 @@ export default function CreateSellerPage() {
               )}
 
               {step === DOCUMENT_STEP && (
-                <div key="documents" className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                <div
+                  key="documents"
+                  className="grid grid-cols-1 gap-6 md:grid-cols-2"
+                >
                   {DOCUMENTS.map((item) => {
                     const isLogo = item.key === "companyLogo";
                     return (
                       <DocumentDropzone
                         key={item.key}
-                        label={item.required ? <RequiredLabel text={item.label} /> : item.label}
+                        label={
+                          item.required ? (
+                            <RequiredLabel text={item.label} />
+                          ) : (
+                            item.label
+                          )
+                        }
                         accept={isLogo ? IMAGE_TYPES : DOCUMENT_TYPES}
                         formats={isLogo ? "PNG, JPG" : "PDF, PNG, JPG"}
                         file={files[item.key]}
                         error={fileErrors[item.key]}
+                        existingPath={existingDocs[item.key] ?? null}
                         onSelect={(f) => selectFile(item.key, f)}
                         onRemove={() => removeFile(item.key)}
                         onReject={(m) =>
@@ -931,16 +1147,32 @@ export default function CreateSellerPage() {
                     error={errors.loginEmail?.message}
                   />
                   <Input
-                    label={<RequiredLabel text="New Password" />}
+                    label={
+                      <RequiredLabel
+                        text={isEdit ? "New Password" : "Password"}
+                      />
+                    }
                     type={showPassword ? "text" : "password"}
                     autoComplete="new-password"
-                    placeholder="Enter New Password"
+                    placeholder={
+                      isEdit
+                        ? "Leave blank to keep current password"
+                        : "Enter Password"
+                    }
                     {...register("password")}
                     error={errors.password?.message}
+                    description={
+                      isEdit
+                        ? "Only enter a password if you want to change the current one."
+                        : undefined
+                    }
+                  
                     suffix={
                       <button
                         type="button"
-                        aria-label={showPassword ? "Hide password" : "Show password"}
+                        aria-label={
+                          showPassword ? "Hide password" : "Show password"
+                        }
                         onClick={() => setShowPassword((v) => !v)}
                       >
                         {showPassword ? (
@@ -961,7 +1193,11 @@ export default function CreateSellerPage() {
                     suffix={
                       <button
                         type="button"
-                        aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+                        aria-label={
+                          showConfirmPassword
+                            ? "Hide password"
+                            : "Show password"
+                        }
                         onClick={() => setShowConfirmPassword((v) => !v)}
                       >
                         {showConfirmPassword ? (
@@ -980,18 +1216,30 @@ export default function CreateSellerPage() {
                   <Button
                     className="sm:min-w-28"
                     onClick={() =>
-                      requestNavigation(() => navigate("/master/seller/list"))
+                      requestNavigation(() => navigate("/seller/list"))
                     }
                   >
                     Cancel
                   </Button>
                 ) : (
-                  <Button className="sm:min-w-28" onClick={() => setStep(step - 1)}>
+                  <Button
+                    className="sm:min-w-28"
+                    onClick={() => setStep(step - 1)}
+                  >
                     Back
                   </Button>
                 )}
-                <Button type="submit" color="primary" className="sm:min-w-28" disabled={isChecking}>
-                  {step === STEPS.length - 1 ? "Create Seller" : "Next"}
+                <Button
+                  type="submit"
+                  color="primary"
+                  className="sm:min-w-28"
+                  disabled={isChecking}
+                >
+                  {step === STEPS.length - 1
+                    ? isEdit
+                      ? "Update Seller"
+                      : "Create Seller"
+                    : "Next"}
                 </Button>
               </div>
             </form>
