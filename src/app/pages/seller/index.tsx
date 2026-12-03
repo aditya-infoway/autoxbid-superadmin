@@ -155,7 +155,7 @@ export default function SellerListPage() {
   };
 
   const handleEdit = (row: Seller) => {
-    navigate(`/master/seller/create?sellerId=${row.id}`);
+    navigate(`/seller/create?sellerId=${row.id}`);
   };
 
   const table = useReactTable({
@@ -201,7 +201,7 @@ export default function SellerListPage() {
           table={table}
           showFilters={showFilters}
           onToggleFilters={() => setShowFilters((v) => !v)}
-          onCreate={() => navigate("/master/seller/create")}
+          onCreate={() => navigate("/seller/create")}
           onExportExcel={() =>
             exportToExcel(exportRows, exportColumns, "sellers")
           }

@@ -7,20 +7,22 @@ import {
   SortingState,
   useReactTable,
 } from "@tanstack/react-table";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 
 import { Page } from "@/components/shared/Page";
 import { Input } from "@/components/ui";
 import { Listbox } from "@/components/shared/form/StyledListbox";
 import { fuzzyFilter } from "@/utils/react-table/fuzzyFilter";
-import { toastsuccessmsg } from "@/ApiHelper";
+import { Get, Delete, toastsuccessmsg, toasterrormsg } from "@/ApiHelper";
+import { getCompanyId } from "@/app/pages/master/shared/company";
+
 import { exportToExcel, exportToPdf } from "@/app/pages/master/shared/export";
 import { MasterTable } from "@/app/pages/master/shared/MasterTable";
 import { MasterToolbar } from "@/app/pages/master/shared/MasterToolbar";
 
 import { columns, exportColumns } from "./columns";
-import { removeAuctions, useAuctions } from "./auctionData";
+import { mapApiAuctionToAuction } from "./auctionData";
 import type { Auction } from "./auctionData";
 
 const statusFilterOptions = [
@@ -32,7 +34,10 @@ const statusFilterOptions = [
 
 export default function AuctionListPage() {
   const navigate = useNavigate();
-  const data = useAuctions();
+  const companyId = getCompanyId();
+
+  const [data, setData] = useState<Auction[]>([]);
+  const [loading, setLoading] = useState(true);
 
   const [globalFilter, setGlobalFilter] = useState("");
   const [sorting, setSorting] = useState<SortingState>([]);
@@ -42,7 +47,37 @@ export default function AuctionListPage() {
   const [filterReg, setFilterReg] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
 
-  // Search and filter
+  // 1. Fetch data from API
+  const fetchAuctions = async () => {
+    if (!companyId) {
+      toasterrormsg("Company ID not found. Please log in again.");
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await Get("master/auction/list", { companyId }, false);
+      if (res.data?.success) {
+        // Map the DB response to your static Auction interface
+        setData((res.data.data || []).map(mapApiAuctionToAuction));
+      } else {
+        toasterrormsg(res.data?.message || "Failed to fetch auctions.");
+      }
+    } catch (error) {
+      toasterrormsg("Something went wrong while fetching auctions.");
+      setData([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchAuctions();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [companyId]);
+
+  // 2. Search and filter
   const filteredData = useMemo(() => {
     return data.filter((item) => {
       if (
@@ -60,22 +95,60 @@ export default function AuctionListPage() {
     });
   }, [data, filterReg, filterStatus]);
 
-  const handleDeleteOne = (item: Auction) => {
-    removeAuctions([item.id]);
-    setRowSelection((prev) => {
-      const next = { ...prev };
-      delete next[item.id];
-      return next;
-    });
-    toastsuccessmsg("Auction deleted successfully.");
+  // 3. Delete One (API)
+  const handleDeleteOne = async (item: Auction) => {
+    try {
+      const res = await Delete(
+        "seller/auction/delete",
+        { auctionId: Number(item.id), companyId },
+        false,
+      );
+
+      if (res.data?.success) {
+        toastsuccessmsg("Auction deleted successfully.");
+        setData((prev) => prev.filter((a) => a.id !== item.id));
+        setRowSelection((prev) => {
+          const next = { ...prev };
+          delete next[item.id];
+          return next;
+        });
+      } else {
+        toasterrormsg(res.data?.message || "Failed to delete auction.");
+      }
+    } catch (error) {
+      toasterrormsg("Something went wrong while deleting the auction.");
+    }
   };
 
-  const handleDeleteMany = (rows: { original: Auction }[]) => {
-    removeAuctions(rows.map((row) => row.original.id));
-    setRowSelection({});
-    toastsuccessmsg("Selected auctions deleted successfully.");
+  // 4. Delete Many (API)
+  const handleDeleteMany = async (rows: { original: Auction }[]) => {
+    try {
+      const responses = await Promise.all(
+        rows.map((row) =>
+          Delete(
+            "seller/auction/delete",
+            { auctionId: Number(row.original.id), companyId },
+            false,
+          ),
+        ),
+      );
+
+      if (responses.some((res) => !res.data?.success)) {
+        toasterrormsg("Some auctions could not be deleted.");
+        fetchAuctions();
+        return;
+      }
+
+      const ids = new Set(rows.map((row) => row.original.id));
+      setData((prev) => prev.filter((a) => !ids.has(a.id)));
+      setRowSelection({});
+      toastsuccessmsg("Selected auctions deleted successfully.");
+    } catch (error) {
+      toasterrormsg("Something went wrong while deleting auctions.");
+    }
   };
 
+  // Table Setup
   const table = useReactTable({
     data: filteredData,
     columns,
@@ -136,8 +209,9 @@ export default function AuctionListPage() {
               <Listbox
                 data={statusFilterOptions}
                 value={
-                  statusFilterOptions.find((item) => item.id === filterStatus) ||
-                  statusFilterOptions[0]
+                  statusFilterOptions.find(
+                    (item) => item.id === filterStatus,
+                  ) || statusFilterOptions[0]
                 }
                 onChange={(item) => setFilterStatus(item.id)}
                 label="Status"
@@ -151,7 +225,11 @@ export default function AuctionListPage() {
         <MasterTable
           table={table}
           columnCount={columns.length}
-          emptyMessage="No auctions found. Click Create Auction to add one."
+          emptyMessage={
+            loading
+              ? "Loading auctions..."
+              : "No auctions found. Click Create Auction to add one."
+          }
         />
       </div>
     </Page>

@@ -39,46 +39,46 @@ const protectedRoutes: RouteObject = {
           ],
         },
 
-      {
-  path: "master",
-  children: [
-    {
-      index: true,
-      element: <Navigate to="/master/category" replace />,
-    },
-     {
-      path: "category",
-      lazy: async () => ({
-        Component: (await import("@/app/pages/master/category")).default,
-      }),
-    },
-    {
-      path: "brand",
-      lazy: async () => ({
-        Component: (await import("@/app/pages/master/brand")).default,
-      }),
-    },
-    {
-      path: "model",
-      lazy: async () => ({
-        Component: (await import("@/app/pages/master/model")).default,
-      }),
-    },
-     {
-      path: "year",
-      lazy: async () => ({
-        Component: (await import("@/app/pages/master/year")).default,
-      }),
-    },
-    {
-      path: "variant",
-      lazy: async () => ({
-        Component: (await import("@/app/pages/master/variant")).default,
-      }),
-    },
-  ],
-},
-      
+        {
+          path: "master",
+          children: [
+            {
+              index: true,
+              element: <Navigate to="/master/category" replace />,
+            },
+            {
+              path: "category",
+              lazy: async () => ({
+                Component: (await import("@/app/pages/master/category"))
+                  .default,
+              }),
+            },
+            {
+              path: "brand",
+              lazy: async () => ({
+                Component: (await import("@/app/pages/master/brand")).default,
+              }),
+            },
+            {
+              path: "model",
+              lazy: async () => ({
+                Component: (await import("@/app/pages/master/model")).default,
+              }),
+            },
+            {
+              path: "year",
+              lazy: async () => ({
+                Component: (await import("@/app/pages/master/year")).default,
+              }),
+            },
+            {
+              path: "variant",
+              lazy: async () => ({
+                Component: (await import("@/app/pages/master/variant")).default,
+              }),
+            },
+          ],
+        },
 
         {
           path: "master/quotation-master",
@@ -178,89 +178,7 @@ const protectedRoutes: RouteObject = {
           ],
         },
 
-        // {
-        //   path: "item-master",
-        //   children: [
-        //     {
-        //       index: true,
-        //       lazy: async () => ({
-        //         Component: (await import("@/app/pages/item-master")).default,
-        //       }),
-        //     },
-        //     {
-        //       path: "create",
-        //       lazy: async () => ({
-        //         Component: (await import("@/app/pages/item-master/form"))
-        //           .default,
-        //       }),
-        //     },
-        //     {
-        //       path: "edit/:id",
-        //       lazy: async () => ({
-        //         Component: (await import("@/app/pages/item-master/form"))
-        //           .default,
-        //       }),
-        //     },
-        //   ],
-        // },
-        // {
-        //   path: "item-master",
-        //   children: [
-        //     {
-        //       index: true,
-        //       element: <Navigate to="/item-master/item-list" replace />,
-        //     },
-
-        //     {
-        //       path: "item-list",
-        //       lazy: async () => ({
-        //         Component: (await import("@/app/pages/item-master")).default,
-        //       }),
-        //     },
-
-        //     {
-        //       path: "create",
-        //       lazy: async () => ({
-        //         Component: (await import("@/app/pages/item-master/form"))
-        //           .default,
-        //       }),
-        //     },
-
-        //     {
-        //       path: "edit/:id",
-        //       lazy: async () => ({
-        //         Component: (await import("@/app/pages/item-master/form"))
-        //           .default,
-        //       }),
-        //     },
-
-        //     {
-        //       path: "barcode-manager",
-        //       lazy: async () => ({
-        //         Component: (
-        //           await import("@/app/pages/item-master/barcode-manager")
-        //         ).default,
-        //       }),
-        //     },
-
-        //     {
-        //       path: "item-category",
-        //       lazy: async () => ({
-        //         Component: (
-        //           await import("@/app/pages/item-master/iteam-category")
-        //         ).default,
-        //       }),
-        //     },
-
-        //     {
-        //       path: "item-group",
-        //       lazy: async () => ({
-        //         Component: (await import("@/app/pages/item-master/iteam-group"))
-        //           .default,
-        //       }),
-        //     },
-        //   ],
-        // },
+      
         {
           path: "accounting-master",
           children: [
@@ -663,7 +581,7 @@ const protectedRoutes: RouteObject = {
             {
               path: "auction/create",
               lazy: async () => ({
-                Component: (await import("@/app/pages/seller/auction/form"))
+                Component: (await import("@/app/pages/seller/auction/create/CreateAuctionPage"))
                   .default,
               }),
             },
