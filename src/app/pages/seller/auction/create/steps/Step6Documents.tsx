@@ -6,6 +6,7 @@ export function Step6Documents({
   onAdd,
   onRemove,
   onReject,
+  existingDocs = {},
 }: any) {
   const DOC_FIELDS = [
     { key: "rcBook", label: "RC Book", required: true, multiple: false },
@@ -57,6 +58,15 @@ export function Step6Documents({
           onAdd={(added: any) => onAdd(item, added)}
           onRemove={(index: number) => onRemove(item.key, index)}
           onReject={(msg: string) => onReject(item.key, msg)}
+          existingPaths={
+            item.multiple
+              ? Array.isArray(existingDocs[item.key])
+                ? existingDocs[item.key]
+                : []
+              : existingDocs[item.key]
+                ? [existingDocs[item.key]]
+                : []
+          }
         />
       ))}
     </div>

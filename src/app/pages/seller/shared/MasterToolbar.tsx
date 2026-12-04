@@ -4,6 +4,7 @@ import {
   FunnelIcon,
   MagnifyingGlassIcon,
   PlusIcon,
+  ArrowUpTrayIcon,
 } from "@heroicons/react/24/outline";
 import { Table } from "@tanstack/react-table";
 import clsx from "clsx";
@@ -21,6 +22,7 @@ interface MasterToolbarProps<T> {
   onToggleFilters: () => void;
   onExportExcel: () => void;
   onExportPdf: () => void;
+  onImportExcel?: () => void;
   filterPanel?: ReactNode;
 }
 
@@ -34,6 +36,7 @@ export function MasterToolbar<T>({
   onToggleFilters,
   onExportExcel,
   onExportPdf,
+  onImportExcel,
   filterPanel,
 }: MasterToolbarProps<T>) {
   return (
@@ -53,12 +56,22 @@ export function MasterToolbar<T>({
             />
             <span>Filter</span>
           </Button>
+          {onImportExcel && (
+            <Button
+              variant="outlined"
+              className="h-9 gap-2 rounded-md px-3 text-sm"
+              onClick={onImportExcel}
+            >
+              <ArrowUpTrayIcon className="text-info-600 size-4" />
+              <span>Import</span>
+            </Button>
+          )}
           <Button
             variant="outlined"
             className="h-9 gap-2 rounded-md px-3 text-sm"
             onClick={onExportExcel}
           >
-            <ArrowDownTrayIcon className="size-4 text-success-600" />
+            <ArrowDownTrayIcon className="text-success-600 size-4" />
             <span>Excel</span>
           </Button>
           <Button
@@ -66,7 +79,7 @@ export function MasterToolbar<T>({
             className="h-9 gap-2 rounded-md px-3 text-sm"
             onClick={onExportPdf}
           >
-            <DocumentArrowDownIcon className="size-4 text-error-600" />
+            <DocumentArrowDownIcon className="text-error-600 size-4" />
             <span>PDF</span>
           </Button>
           <Button
@@ -93,7 +106,7 @@ export function MasterToolbar<T>({
       </div>
 
       {showFilters && filterPanel && (
-        <div className="mt-4 rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-dark-500 dark:bg-dark-600">
+        <div className="dark:border-dark-500 dark:bg-dark-600 mt-4 rounded-lg border border-gray-200 bg-gray-50 p-4">
           {filterPanel}
         </div>
       )}
