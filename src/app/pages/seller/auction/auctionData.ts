@@ -98,7 +98,7 @@ export const TYRE_CONDITIONS = [
 ];
 
 export const YES_NO = ["Yes", "No"];
-export const GST_RATES = ["0", "5", "12", "18", "28"];
+export const GST_RATES = ["0%", "5%", "12%", "18%", "28%"];
 export const PAYMENT_DEADLINES = ["Same Day", "3 Days", "1 Week"];
 export const AUCTION_TYPES = ["Open", "Closed"];
 

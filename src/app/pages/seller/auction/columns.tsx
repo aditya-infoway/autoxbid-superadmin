@@ -8,11 +8,13 @@ import { Badge } from "@/components/ui";
 import { TextCell } from "@/app/pages/master/shared/tableCells";
 import type { ExportColumn } from "@/app/pages/master/shared/export";
 
-import { createDeleteActions } from "../tableParts";
+
 import { AUCTION_STATUS_LABELS } from "./auctionData";
 import type { Auction, AuctionStatus } from "./auctionData";
+import { createRowActions } from "../shared/createRowActions";
 
-const RowActions = createDeleteActions<Auction>("auction");
+
+const RowActions = createRowActions<Auction>("auction");
 
 const STATUS_COLORS: Record<AuctionStatus, "neutral" | "info" | "success"> = {
   draft: "neutral",
