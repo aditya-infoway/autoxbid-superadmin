@@ -1,6 +1,4 @@
-
 import { FileDropzone } from "../FileDropzone"; // Adjust path
-
 
 // You will pass files state and fileErrors state down from the parent
 export function Step5Images({
@@ -9,6 +7,7 @@ export function Step5Images({
   onAdd,
   onRemove,
   onReject,
+  existingImages = {},
 }: any) {
   const IMAGE_FIELDS = [
     { key: "front", label: "Front Image", required: true, multiple: false },
@@ -58,6 +57,15 @@ export function Step5Images({
           onAdd={(added: any) => onAdd(item, added)}
           onRemove={(index: number) => onRemove(item.key, index)}
           onReject={(msg: string) => onReject(item.key, msg)}
+          existingPaths={
+            item.multiple
+              ? Array.isArray(existingImages[item.key])
+                ? existingImages[item.key]
+                : []
+              : existingImages[item.key]
+                ? [existingImages[item.key]]
+                : []
+          }
         />
       ))}
     </div>

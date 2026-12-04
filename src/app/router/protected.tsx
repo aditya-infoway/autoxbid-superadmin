@@ -178,7 +178,6 @@ const protectedRoutes: RouteObject = {
           ],
         },
 
-      
         {
           path: "accounting-master",
           children: [
@@ -581,8 +580,9 @@ const protectedRoutes: RouteObject = {
             {
               path: "auction/create",
               lazy: async () => ({
-                Component: (await import("@/app/pages/seller/auction/create/CreateAuctionPage"))
-                  .default,
+                Component: (
+                  await import("@/app/pages/seller/auction/create/CreateAuctionPage")
+                ).default,
               }),
             },
             {

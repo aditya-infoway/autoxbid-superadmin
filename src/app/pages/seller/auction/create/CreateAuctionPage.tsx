@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import { CheckIcon } from "@heroicons/react/24/outline";
@@ -8,7 +8,7 @@ import clsx from "clsx";
 import { Page } from "@/components/shared/Page";
 import { Button, Card } from "@/components/ui";
 import { useUnsavedChanges } from "@/app/contexts/unsavedChanges/context";
-import { Post, Get, toasterrormsg, toastsuccessmsg } from "@/ApiHelper";
+import { Post, Get, Put, toasterrormsg, toastsuccessmsg } from "@/ApiHelper";
 import { getCompanyId } from "@/app/pages/master/shared/company";
 
 import { FormValues, schema, DEFAULT_VALUES, STEPS } from "./auctionSchema";
@@ -43,6 +43,11 @@ type FileErrors = Partial<Record<FileKey, string>>;
 
 export default function CreateAuctionPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const auctionIdParam = searchParams.get("auctionId");
+  const isEdit = Boolean(auctionIdParam);
+  const editingAuctionId = auctionIdParam ? Number(auctionIdParam) : null;
+  const [loadingData, setLoadingData] = useState(isEdit);
   const { setDirty, requestNavigation } = useUnsavedChanges();
   const companyId = getCompanyId();
 
@@ -55,6 +60,8 @@ export default function CreateAuctionPage() {
 
   // State to hold companies for Step 9 preview
   const [companies, setCompanies] = useState<any[]>([]);
+  const [existingImages, setExistingImages] = useState<any>({});
+  const [existingDocs, setExistingDocs] = useState<any>({});
 
   const form = useForm<FormValues>({
     resolver: yupResolver(schema),
@@ -89,6 +96,80 @@ export default function CreateAuctionPage() {
     fetchCompanies();
   }, [companyId]);
 
+  useEffect(() => {
+    if (!isEdit || !editingAuctionId) return;
+    const fetchAuction = async () => {
+      try {
+        const res = await Get(
+          `master/auction/${editingAuctionId}`,
+          { companyId },
+          false,
+        );
+        if (res.data?.success) {
+          const data = res.data.data;
+          setAuctionNo(data.auctionNo || "AUC0001");
+          reset({
+            sellerId: String(data.sellerId || ""),
+            status: data.status || "draft",
+            category: data.category || "",
+            brand: data.brand || "",
+            model: data.model || "",
+            year: data.year || "",
+            registrationNo: data.registrationNo || "",
+            registrationState: data.registrationState || "",
+            rtoCode: data.rtoCode || "",
+            chassisNo: data.chassisNo || "",
+            engineNo: data.engineNo || "",
+            fuelType: data.fuelType || "",
+            transmission: data.transmission || "",
+            ownership: data.ownership || "",
+            kmDriven: data.kmDriven || "",
+            vehicleColor: data.vehicleColor || "",
+            engineCapacity: data.engineCapacity || "",
+            vehicleCondition: data.vehicleCondition || "",
+            insuranceStatus: data.insuranceStatus || "",
+            insuranceExpiry: data.insuranceExpiry || "",
+            batteryCondition: data.batteryCondition || "",
+            tyreCondition: data.tyreCondition || "",
+            yardState: data.yardState || "",
+            yardCity: data.yardCity || "",
+            yardName: data.yardName || "",
+            yardAddress: data.yardAddress || "",
+            yardContactPerson: data.yardContactPerson || "",
+            yardContactNumber: data.yardContactNumber || "",
+            inspectionAvailable: data.inspectionAvailable || "",
+            inspectionStartDate: data.inspectionStartDate || "",
+            inspectionEndDate: data.inspectionEndDate || "",
+            inspectionFrom: data.inspectionFrom || "",
+            inspectionTo: data.inspectionTo || "",
+            startingBid: String(data.startingBid || ""),
+            reservePrice: String(data.reservePrice || ""),
+            bidIncrement: String(data.bidIncrement || ""),
+            securityDeposit: String(data.securityDeposit || ""),
+            buyerFee: String(data.buyerFee || ""),
+            gstRate: data.gstRate || "",
+            paymentDeadline: data.paymentDeadline || "",
+            auctionType: data.auctionType || "",
+            auctionStart: data.auctionStart || "",
+            auctionEnd: data.auctionEnd || "",
+            autoExtension: data.autoExtension || "No",
+            extensionMinutes: data.extensionMinutes || "",
+            maxExtensions: data.maxExtensions || "",
+            terms: data.terms || "",
+          } as any);
+          setExistingImages(data.images || {});
+          setExistingDocs(data.documents || {});
+        }
+      } catch {
+        toasterrormsg("Failed to load auction details.");
+        navigate("/seller/auction");
+      } finally {
+        setLoadingData(false);
+      }
+    };
+    fetchAuction();
+  }, [isEdit, editingAuctionId, companyId, reset, navigate]);
+
   const hasChanges =
     isDirty || Object.values(files).some((f) => (f?.length ?? 0) > 0);
 
@@ -105,17 +186,22 @@ export default function CreateAuctionPage() {
 
     if (step === 4) {
       const errs: FileErrors = {};
-      if (!files.front?.length) errs.front = "Front Image is required";
-      if (!files.rear?.length) errs.rear = "Rear Image is required";
-      if (!files.left?.length) errs.left = "Left Image is required";
-      if (!files.right?.length) errs.right = "Right Image is required";
+      if (!files.front?.length && !existingImages.front)
+        errs.front = "Front Image is required";
+      if (!files.rear?.length && !existingImages.rear)
+        errs.rear = "Rear Image is required";
+      if (!files.left?.length && !existingImages.left)
+        errs.left = "Left Image is required";
+      if (!files.right?.length && !existingImages.right)
+        errs.right = "Right Image is required";
       setFileErrors(errs);
       if (Object.keys(errs).length > 0) return;
     }
 
     if (step === 5) {
       const errs: FileErrors = {};
-      if (!files.rcBook?.length) errs.rcBook = "RC Book is required";
+      if (!files.rcBook?.length && !existingDocs.rcBook)
+        errs.rcBook = "RC Book is required";
       setFileErrors(errs);
       if (Object.keys(errs).length > 0) return;
     }
@@ -146,11 +232,21 @@ export default function CreateAuctionPage() {
         if (fileList) fileList.forEach((file) => fd.append(key, file));
       });
 
-      const res = await Post("master/auction/create", fd, true);
+      let res;
+      if (isEdit && editingAuctionId) {
+        fd.append("auctionId", String(editingAuctionId));
+        res = await Put("master/auction/update", fd, true);
+      } else {
+        res = await Post("master/auction/create", fd, true);
+      }
 
       if (res.data.success) {
         toastsuccessmsg(
-          customStatus === "draft" ? "Draft saved!" : "Auction published!",
+          isEdit
+            ? "Auction updated successfully!"
+            : customStatus === "draft"
+              ? "Draft saved!"
+              : "Auction published!",
         );
 
         // 🟢 THE FIX: Reset form and clear dirty state BEFORE navigating
@@ -159,7 +255,7 @@ export default function CreateAuctionPage() {
         setFileErrors({});
         setDirty(false);
         setTimeout(() => {
-          requestNavigation(() => navigate("/master/auction"));
+          requestNavigation(() => navigate("/seller/auction"));
         }, 0);
       } else {
         toasterrormsg(res.data?.message || "Failed to save.");
@@ -208,12 +304,22 @@ export default function CreateAuctionPage() {
 
   const CurrentIcon = STEPS[step].icon;
 
+  if (isEdit && loadingData) {
+    return (
+      <Page title="Edit Auction">
+        <div className="p-10 text-center text-sm text-gray-500">
+          Loading auction details...
+        </div>
+      </Page>
+    );
+  }
+
   return (
-    <Page title="Create Auction">
+    <Page title={isEdit ? "Edit Auction" : "Create Auction"}>
       <div className="transition-content w-full px-(--margin-x) pb-8">
         <div className="flex flex-col gap-3 py-5 sm:flex-row sm:items-center sm:justify-between lg:py-6">
           <h2 className="dark:text-dark-50 text-xl font-medium text-gray-800 lg:text-2xl">
-            Create Auction
+            {isEdit ? "Edit Auction" : "Create Auction"}
           </h2>
           <Button
             variant="outlined"
@@ -287,6 +393,7 @@ export default function CreateAuctionPage() {
                   onAdd={addFiles}
                   onRemove={removeFile}
                   onReject={rejectFile}
+                  existingImages={existingImages}
                 />
               )}
               {step === 5 && (
@@ -296,6 +403,7 @@ export default function CreateAuctionPage() {
                   onAdd={addFiles}
                   onRemove={removeFile}
                   onReject={rejectFile}
+                  existingDocs={existingDocs}
                 />
               )}
               {step === 6 && <Step7Pricing form={form} />}
@@ -356,13 +464,14 @@ export default function CreateAuctionPage() {
                     >
                       {showPreview ? "Hide Preview" : "Preview"}
                     </Button>
+
                     <Button
                       type="submit"
                       color="primary"
                       className="sm:min-w-28"
                       disabled={isChecking}
                     >
-                      Publish Auction
+                      {isEdit ? "Update Auction" : "Publish Auction"}
                     </Button>
                   </>
                 )}
