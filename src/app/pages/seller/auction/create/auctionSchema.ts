@@ -114,10 +114,7 @@ export const schema: yup.ObjectSchema<FormValues> = yup.object({
     /^\d{1,7}$/,
     "Enter numbers only (up to 7 digits)",
   ),
-  vehicleColor: requiredText("Vehicle Color").matches(
-    /^#[0-9A-F]{6}$/i,
-    "Pick a color or enter a code such as #FF0000",
-  ),
+    vehicleColor: optionalText().max(20, "Color can be up to 20 characters"),
   engineCapacity: optionalText().test(
     "capacity",
     "Enter numbers only",
