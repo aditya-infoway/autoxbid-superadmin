@@ -203,7 +203,7 @@ export default function BrandPage() {
       const formData = new FormData();
       formData.append("brandId", String(item.id));
       formData.append("brandName", item.brandName);
-      formData.append("categoryId", item.categoryId); 
+      formData.append("categoryId", item.categoryId ?? "");
       formData.append("companyId", String(companyId));
       formData.append("status", newStatus);
 

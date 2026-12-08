@@ -1,4 +1,5 @@
-import {  useWatch } from "react-hook-form";
+import { useWatch } from "react-hook-form";
+import { useState } from "react";
 import { Input } from "@/components/ui";
 import { Combobox } from "@/components/shared/form/StyledCombobox";
 import { DatePicker } from "@/components/shared/form/Datepicker";
@@ -26,6 +27,9 @@ export function Step3Specs({ form, description, setDescription }: any) {
     formState: { errors },
   } = form;
   const values = useWatch({ control }) as FormValues;
+
+
+    const [pickedColor, setPickedColor] = useState("#ffffff");
 
   const needsExpiry =
     values.insuranceStatus === "Active" || values.insuranceStatus === "Expired";
@@ -80,26 +84,17 @@ export function Step3Specs({ form, description, setDescription }: any) {
       {/* Vehicle Color */}
       <Input
         label="Vehicle Color"
-        placeholder="Pick or type #FF0000"
-        maxLength={7}
+        placeholder="Type a name like White, or pick a color"
+        maxLength={20}
         {...register("vehicleColor")}
         error={errors.vehicleColor?.message}
-        suffix={
+              suffix={
           <input
             type="color"
-            aria-label="Pick vehicle color"
+            aria-label="Pick a color to look at"
             className="size-6 cursor-pointer border-none bg-transparent"
-            value={
-              /^#[0-9A-F]{6}$/i.test(values.vehicleColor ?? "")
-                ? values.vehicleColor
-                : "#ffffff"
-            }
-            onChange={(event) =>
-              setValue("vehicleColor", event.target.value, {
-                shouldDirty: true,
-                shouldValidate: true,
-              })
-            }
+            value={pickedColor}
+            onChange={(event) => setPickedColor(event.target.value)}
           />
         }
       />
