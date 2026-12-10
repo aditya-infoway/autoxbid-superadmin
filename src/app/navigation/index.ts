@@ -1,4 +1,5 @@
 // import { accountingMaster } from "./segments/accountingMaster";
+import { buyer } from "./segments/buyer";
 import { dashboards } from "./segments/dashboards";
 // import { enquiryMaster } from "./segments/enquiryMaster";
 // import { itemMaster } from "./segments/itemMaster";
@@ -24,5 +25,6 @@ export const navigation = [
   // stockReport,
   // userMaster,
   seller,
+  buyer,
   logout,
 ];

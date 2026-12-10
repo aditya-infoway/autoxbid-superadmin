@@ -114,4 +114,7 @@ export const navigationIcons: Record<string, ElementType> = {
   seller: BuildingStorefrontIcon,
   "seller.list": ClipboardDocumentListIcon,
   "seller.create": UserPlusIcon,
+
+
+  buyer: BriefcaseIcon,
 };

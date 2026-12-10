@@ -600,6 +600,13 @@ const protectedRoutes: RouteObject = {
           ],
         },
 
+        {
+          path: "buyer",
+          lazy: async () => ({
+            Component: (await import("@/app/pages/buyer")).default,
+          }),
+        },
+
         // In your route configuration file
         {
           path: "user-master",
