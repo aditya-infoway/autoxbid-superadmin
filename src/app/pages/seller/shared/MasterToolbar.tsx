@@ -14,10 +14,10 @@ import { Button, Input } from "@/components/ui";
 
 interface MasterToolbarProps<T> {
   title: string;
-  createLabel: string;
+  createLabel?: string; // Made optional
   searchPlaceholder: string;
   table: Table<T>;
-  onCreate: () => void;
+  onCreate?: () => void; // Made optional
   showFilters: boolean;
   onToggleFilters: () => void;
   onExportExcel: () => void;
@@ -82,14 +82,18 @@ export function MasterToolbar<T>({
             <DocumentArrowDownIcon className="text-error-600 size-4" />
             <span>PDF</span>
           </Button>
-          <Button
-            color="primary"
-            className="h-9 gap-2 rounded-md px-4 text-sm"
-            onClick={onCreate}
-          >
-            <PlusIcon className="size-4" />
-            <span>{createLabel}</span>
-          </Button>
+
+          {/* CONDITIONAL RENDER: Only show if both onCreate and createLabel exist */}
+          {onCreate && createLabel && (
+            <Button
+              color="primary"
+              className="h-9 gap-2 rounded-md px-4 text-sm"
+              onClick={onCreate}
+            >
+              <PlusIcon className="size-4" />
+              <span>{createLabel}</span>
+            </Button>
+          )}
         </div>
       </div>
 
