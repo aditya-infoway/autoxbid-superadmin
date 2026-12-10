@@ -28,8 +28,7 @@ export function Step3Specs({ form, description, setDescription }: any) {
   } = form;
   const values = useWatch({ control }) as FormValues;
 
-
-    const [pickedColor, setPickedColor] = useState("#ffffff");
+  const [pickedColor, setPickedColor] = useState("#ffffff");
 
   const needsExpiry =
     values.insuranceStatus === "Active" || values.insuranceStatus === "Expired";
@@ -88,7 +87,7 @@ export function Step3Specs({ form, description, setDescription }: any) {
         maxLength={20}
         {...register("vehicleColor")}
         error={errors.vehicleColor?.message}
-              suffix={
+        suffix={
           <input
             type="color"
             aria-label="Pick a color to look at"

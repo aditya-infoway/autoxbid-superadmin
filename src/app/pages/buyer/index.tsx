@@ -96,7 +96,7 @@ export default function BuyerListPage() {
         setData((prev) =>
           prev.map((b) => (b.id === id ? { ...b, status: "blocked" } : b)),
         );
-        toastsuccessmsg("Buyer rejected!");
+        toasterrormsg("Buyer rejected!");
       } else {
         toasterrormsg(res.data?.message || "Failed to reject buyer.");
       }
