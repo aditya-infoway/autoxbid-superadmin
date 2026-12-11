@@ -16,8 +16,6 @@ export const navigation = [
   dashboards,
   master,
   // itemMaster,
-
- 
   // followups,
   // enquiryMaster,
   // accountingMaster,

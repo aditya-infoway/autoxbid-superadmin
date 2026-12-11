@@ -45,6 +45,7 @@ import {
   toastsuccessmsg,
 } from "@/ApiHelper";
 import { getCompanyId } from "./shared/company";
+import { flushSync } from "react-dom";
 
 // ----------------------------------------------------------------------
 // Types and validation (unchanged from your original)
@@ -541,27 +542,17 @@ export default function CreateSellerPage() {
   const companyName = watch("companyName");
 
   // ----- Company code preview (debounced) -----
-  useEffect(() => {
-    if (!companyName || companyName.trim().length < 3 || !companyId) {
-      setCompanyCode("");
-      return;
+useEffect(() => {
+  if (isEdit || !companyId) return;
+  (async () => {
+    try {
+      const res = await Get("master/seller/preview-code", { companyId }, true);
+      if (res.data?.success) setCompanyCode(res.data.data?.sellerCode || "");
+    } catch {
+      // preview only
     }
-    const t = setTimeout(async () => {
-      try {
-        const res = await Get(
-          "master/seller/preview-code",
-          { companyId, companyName: companyName.trim() },
-          false,
-        );
-        if (res.data?.success) {
-          setCompanyCode(res.data.data?.sellerCode || "");
-        }
-      } catch {
-        // silent — preview only
-      }
-    }, 400);
-    return () => clearTimeout(t);
-  }, [companyName, companyId]);
+  })();
+}, [companyId, isEdit]);
 
   const countryOptions = useMemo(
     () =>
@@ -746,8 +737,8 @@ export default function CreateSellerPage() {
       fd.append("pinCode", values.pinCode);
 
       fd.append("loginEmail", values.loginEmail);
-      fd.append("password", values.password);
-      fd.append("confirmPassword", values.confirmPassword);
+      // fd.append("password", values.password);
+      // fd.append("confirmPassword", values.confirmPassword);
 
       // Files (only those selected)
       (Object.keys(files) as DocumentKey[]).forEach((key) => {
@@ -777,7 +768,7 @@ export default function CreateSellerPage() {
         toastsuccessmsg(
           res.data?.message || (isEdit ? "Seller updated." : "Seller created."),
         );
-        setDirty(false);
+        flushSync(() => setDirty(false));
         navigate("/seller/list");
       } else {
         toasterrormsg(
