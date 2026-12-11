@@ -59,6 +59,7 @@ export interface FormValues {
   extensionMinutes: string;
   maxExtensions: string;
   terms: string;
+  isSponsored: boolean;
 }
 
 const MOBILE_REGEX = /^[6-9]\d{9}$/;
@@ -114,7 +115,7 @@ export const schema: yup.ObjectSchema<FormValues> = yup.object({
     /^\d{1,7}$/,
     "Enter numbers only (up to 7 digits)",
   ),
-    vehicleColor: optionalText().max(20, "Color can be up to 20 characters"),
+  vehicleColor: optionalText().max(20, "Color can be up to 20 characters"),
   engineCapacity: optionalText().test(
     "capacity",
     "Enter numbers only",
@@ -208,6 +209,7 @@ export const schema: yup.ObjectSchema<FormValues> = yup.object({
   extensionMinutes: requiredWhen("Extension Duration", "autoExtension", "Yes"),
   maxExtensions: requiredWhen("Maximum Extensions", "autoExtension", "Yes"),
   terms: requiredText("Auction Terms & Conditions"),
+  isSponsored: yup.boolean().required(),
 });
 
 export const DEFAULT_VALUES: FormValues = {
@@ -258,6 +260,7 @@ export const DEFAULT_VALUES: FormValues = {
   extensionMinutes: "",
   maxExtensions: "",
   terms: "",
+  isSponsored: false,
 };
 
 export const STEPS = [

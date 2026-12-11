@@ -156,6 +156,7 @@ export default function CreateAuctionPage() {
             extensionMinutes: data.extensionMinutes || "",
             maxExtensions: data.maxExtensions || "",
             terms: data.terms || "",
+            isSponsored: Boolean(data.isSponsored),
           } as any);
           setExistingImages(data.images || {});
           setExistingDocs(data.documents || {});
@@ -221,7 +222,7 @@ export default function CreateAuctionPage() {
       Object.keys(data).forEach((key) => {
         if (key === "status" || key === "companyId") return;
         const val = data[key as keyof FormValues];
-        if (val !== undefined && val !== null) fd.append(key, val);
+        if (val !== undefined && val !== null) fd.append(key, String(val));
       });
 
       fd.append("companyId", String(companyId));
