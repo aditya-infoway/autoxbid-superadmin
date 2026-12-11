@@ -13,5 +13,19 @@ export const buyer: NavigationTree = {
       title: "Buyer List",
       icon: "buyer",
     },
+    {
+      id: "buyer.savedauction",
+      type: "item",
+      path: "/saved-auctions",
+      title: "Buyer WishList",
+      icon: "buyer",
+    },
+     {
+      id: "buyer.enquiries",
+      type: "item",
+      path: "/enquiries",
+      title: "Enquiries",
+      icon: "buyer",
+    },
   ],
 };
