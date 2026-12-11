@@ -607,6 +607,30 @@ const protectedRoutes: RouteObject = {
           }),
         },
 
+        {
+          path: "saved-auctions",
+          lazy: async () => ({
+            Component: (await import("@/app/pages/saved-auctions")).default,
+          }),
+        },
+
+        {
+          // ✅ CHANGE THIS LINE: Add ":buyerEmail" to make it dynamic
+          path: "saved-auctions/:buyerEmail",
+          lazy: async () => ({
+            Component: (
+              await import("@/app/pages/saved-auctions/ViewBuyerWishlist")
+            ).default,
+          }),
+        },
+
+        {
+          path: "enquiries",
+          lazy: async () => ({
+            Component: (await import("@/app/pages/enquiries")).default,
+          }),
+        },
+
         // In your route configuration file
         {
           path: "user-master",

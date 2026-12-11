@@ -1,8 +1,8 @@
 import { UseFormReturn, useWatch } from "react-hook-form";
-import { Input } from "@/components/ui";
 import { Combobox } from "@/components/shared/form/StyledCombobox";
 import { FormValues } from "../auctionSchema";
 // import { AUCTION_STATUS_LABELS } from "../../auctionData";
+import { Input, Checkbox } from "@/components/ui";
 
 const STATUS_OPTIONS = [
   { value: "draft", label: "Draft" },
@@ -129,6 +129,12 @@ export function Step9Review({
           onChange={(e: any) => setValue("status", e?.value ?? "draft")}
         />
       </div>
+
+      <Checkbox
+        label="Sponsor this auction (show in featured spotlight card)"
+        checked={!!values.isSponsored}
+        onChange={(e) => setValue("isSponsored", e.target.checked)}
+      />
 
       {showPreview && (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
